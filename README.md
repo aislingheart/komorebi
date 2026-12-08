@@ -103,4 +103,4 @@ Developed by [Aisling](https://aislingheart.github.io/Portfolio/) and built with
 
 ## License
 
-Licensed under the [**MIT License**](LICENSE) (original upstream copyright © Sameera Sandakelum).
+Licensed under the [**MIT License**](LICENSE).
