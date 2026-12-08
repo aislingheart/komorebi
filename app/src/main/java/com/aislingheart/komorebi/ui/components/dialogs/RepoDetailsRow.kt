@@ -4,7 +4,7 @@
  *
  * Feature Module: UI Module
  * File: RepoDetailsRow.kt
- * Description: UI row displaying repository info and stats from sameerasw.com.
+ * Description: UI row displaying repository info and stats from GitHub.
  */
 
 package com.aislingheart.komorebi.ui.components.dialogs

@@ -4,7 +4,7 @@
  *
  * Feature Module: Domain Layer - GitHub
  * File: ProjectDetails.kt
- * Description: Data model representing GitHub project statistics from sameerasw.com.
+ * Description: Data model representing GitHub project statistics.
  */
 
 package com.aislingheart.komorebi.domain.model.github

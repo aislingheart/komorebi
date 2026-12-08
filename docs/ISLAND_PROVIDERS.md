@@ -59,11 +59,11 @@ The modules use the `com.android.library` plugin and Compose; the provider needs
     android:name=".MyIslandService"
     android:exported="true">
     <intent-filter>
-        <action android:name="com.sameerasw.island.PROVIDER" />
+        <action android:name="com.aislingheart.komorebi.island.PROVIDER" />
     </intent-filter>
-    <meta-data android:name="com.sameerasw.island.provider.label" android:value="@string/island_label" />
-    <meta-data android:name="com.sameerasw.island.provider.description" android:value="@string/island_description" />
-    <meta-data android:name="com.sameerasw.island.provider.priority" android:value="58" />
+    <meta-data android:name="com.aislingheart.komorebi.island.provider.label" android:value="@string/island_label" />
+    <meta-data android:name="com.aislingheart.komorebi.island.provider.description" android:value="@string/island_description" />
+    <meta-data android:name="com.aislingheart.komorebi.island.provider.priority" android:value="58" />
 </service>
 ```
 

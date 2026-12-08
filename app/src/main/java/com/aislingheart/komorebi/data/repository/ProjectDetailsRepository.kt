@@ -4,7 +4,7 @@
  *
  * Feature Module: Data & Repository Layer
  * File: ProjectDetailsRepository.kt
- * Description: Repository to fetch and cache project details from sameerasw.com.
+ * Description: Repository to fetch and cache project details from GitHub.
  */
 
 package com.aislingheart.komorebi.data.repository

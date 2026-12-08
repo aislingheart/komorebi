@@ -1,112 +1,83 @@
 <div align="center">
 
+<img src="docs/assets/icon.svg" width="84" height="84" alt="Komorebi" />
+
 # Komorebi
 
 **A fast, extensible command palette, universal launcher, and Raycast / Vicinae extension runtime for Android.**
 
-[![Latest Release](https://img.shields.io/github/v/release/aislingheart/komorebi?style=for-the-badge&color=8ab4f8)](https://github.com/aislingheart/komorebi/releases/latest)
-[![Downloads](https://img.shields.io/github/downloads/aislingheart/komorebi/total?style=for-the-badge&color=81c995)](https://github.com/aislingheart/komorebi/releases)
-[![Android](https://img.shields.io/badge/Android-8.0%2B%20(API%2026)-3DDC84?style=for-the-badge&logo=android&logoColor=white)](https://github.com/aislingheart/komorebi/releases/latest)
-[![License: MIT](https://img.shields.io/badge/License-MIT-fbbc04?style=for-the-badge)](LICENSE)
+[![Release](https://img.shields.io/github/v/release/aislingheart/komorebi?style=flat-square&color=5b7bb2)](https://github.com/aislingheart/komorebi/releases/latest)
+[![Downloads](https://img.shields.io/github/downloads/aislingheart/komorebi/total?style=flat-square&color=2e7d5b)](https://github.com/aislingheart/komorebi/releases)
+[![Android](https://img.shields.io/badge/Android-8.0%2B-2e7d5b?style=flat-square&logo=android&logoColor=white)](https://github.com/aislingheart/komorebi/releases/latest)
+[![License](https://img.shields.io/badge/License-MIT-d4a238?style=flat-square)](LICENSE)
 
-[Screenshots](#screenshots) • [Features](#features) • [Installation](#installation) • [Permissions](#permissions--privileged-mode) • [Building](#building-from-source) • [Credits](#credits--acknowledgments)
+[Screenshots](#screenshots) · [Features](#features) · [Installation](#installation) · [Permissions](#permissions) · [Building](#building-from-source) · [Credits](#credits)
 
 </div>
-
----
 
 ## Screenshots
 
-<div align="center">
-<table>
-  <tr>
-    <td align="center">
-      <img src="docs/screenshots/search-overlay.png" width="185" alt="Command Palette" /><br />
-      <sub><b>Command Palette</b></sub>
-    </td>
-    <td align="center">
-      <img src="docs/screenshots/search-calculator.png" width="185" alt="Live Calculator and Currency Converter" /><br />
-      <sub><b>Calculator & Currency</b></sub>
-    </td>
-    <td align="center">
-      <img src="docs/screenshots/extensions-store.png" width="185" alt="Raycast and Vicinae Extensions Store" /><br />
-      <sub><b>Extensions & Store</b></sub>
-    </td>
-    <td align="center">
-      <img src="docs/screenshots/settings.png" width="185" alt="Komorebi Settings" /><br />
-      <sub><b>Settings</b></sub>
-    </td>
-    <td align="center">
-      <img src="docs/screenshots/search-settings.png" width="185" alt="Search and Launcher Settings" /><br />
-      <sub><b>Search & Triggers</b></sub>
-    </td>
-  </tr>
-</table>
-</div>
-
----
+<p align="center">
+  <img src="docs/screenshots/search-overlay.png" width="250" alt="Command Palette" />
+  <img src="docs/screenshots/search-calculator.png" width="250" alt="Live Calculator and Currency Converter" />
+  <img src="docs/screenshots/extensions-store.png" width="250" alt="Raycast and Vicinae Extensions Store" />
+</p>
+<p align="center">
+  <img src="docs/screenshots/settings.png" width="250" alt="Komorebi Settings" />
+  <img src="docs/screenshots/search-settings.png" width="250" alt="Search and Launcher Settings" />
+</p>
 
 ## Features
 
-### Universal Command Palette & Search
-- **Instant Local & Web Search:** Search installed apps, app shortcuts, contacts, local files, system settings, custom web search engines, and supported third-party app search providers from a single overlay.
-- **On-Device Semantic Photo Search:** Index your photo library completely offline using on-device ML Kit OCR and visual indexing so you can search photos by text or content directly from the search bar.
-- **Context-Aware Ranking:** Learns from recent launches and usage patterns to surface your most relevant apps, tools, and commands first.
+### Universal Command Palette
+- **Instant Search:** Search apps, shortcuts, contacts, files, system settings, web engines, and supported third-party app providers from one overlay.
+- **Inline Controls & Updates:** Toggle settings, adjust brightness or volume, and check or install Komorebi updates right inside search results.
+- **Offline Semantic Photo Search:** Index and search your photo library completely on-device using ML Kit OCR and visual indexing.
+- **Context-Aware Ranking:** Adapts to your recent launches to surface your most relevant apps, tools, and commands first.
 
-### Raycast & Vicinae Extensions Runtime + Store
-- **Native Store Browser:** Browse and install extensions directly from the **Raycast Store** and **Vicinae Store**, complete with automatic Android compatibility analysis (`Full` / `Partial Support` badges).
-- **JavaScript / TypeScript Extension Engine:** Runs `@raycast/api` and `@vicinae/api` extensions natively in Jetpack Compose (`List`, `Grid`, `Detail`, `Form`, `ActionPanel`, and toast/HUD feedback) inline or full-screen.
-- **OAuth & Deep Linking:** Built-in OAuth flow support (`komorebi://oauth`, `raycast://oauth`) for authenticated extensions.
+### Raycast & Vicinae Extensions
+- **Built-in Store Browser:** Browse and install extensions from the **Raycast Store** and **Vicinae Store**, with automatic Android compatibility analysis (`Full` / `Partial Support`).
+- **Native Jetpack Compose Runtime:** Runs `@raycast/api` and `@vicinae/api` extensions (`List`, `Grid`, `Detail`, `Form`, `ActionPanel`, toasts, and HUD) inline or full-screen.
+- **OAuth & Deep Linking:** Supports `komorebi://oauth` and `raycast://oauth` callbacks for authenticated extensions.
 
-### Built-in Productivity Tools & Live Calculator
-- **Live Calculator & Converter:** Evaluate math expressions, units, dates, timezones, and currency conversions (with cached live exchange rates and offline fallback) right as you type.
-- **Clipboard History:** Browse, pin, paste, and clear recent clipboard entries.
-- **Quicklinks & Snippets:** Create reusable web shortcuts and dynamic text templates with placeholders.
-- **Emoji & Symbols Picker:** Quickly search and copy emojis and kaomoji with recent picks.
-- **Utilities & Device Actions:** Built-in **Internet Speed Test** (native latency, download & upload Mbps), **Nearby Bus Times**, **QR Code Generator**, **UUID v4 / Strong Password / ISO-8601 Timestamp** generators, **Flashlight**, **Clock / Alarms / Timers**, **Lock Screen**, and **Screenshot** actions.
+### Built-in Tools & Calculator
+- **Live Calculator & Converter:** Evaluate math, units, dates, timezones, and live currency conversions (with offline fallback) as you type.
+- **Productivity Tools:** Clipboard history with pinning, reusable web quicklinks, dynamic text snippets, and an emoji & kaomoji picker.
+- **Quick Utilities:** Native internet speed test, nearby bus times, QR code generator, UUID / password / ISO-8601 generators, flashlight, timers, alarms, lock screen, and screenshots.
 
 ### On-Device Assistant & Health Connect
-- **Natural-Language & Deterministic Tools:** Trigger system toggles, audio/display controls, media playback, alarms & timers, notification digests, calendar entries, tasks & reminders, routines, web search/fetch, screen text/context extraction, and persistent assistant memory.
-- **Health Connect Integration:** Query your on-device Health Connect data (steps, sleep, heart rate, weight, and exercise sessions) privately without sending health records to external servers.
+- **Local Actions & Routines:** Trigger system toggles, media controls, audio/display changes, notification digests, calendar events, tasks, screen text extraction, and routines.
+- **Private Health Connect Queries:** Query steps, sleep, heart rate, weight, and exercise sessions directly on-device without external servers.
 
-### Triggers, Gestures & Material 3 Expressive UI
-- **Open From Anywhere:** Trigger Komorebi as your **Default Assistant** (`ACTION_ASSIST`), via the **Universal Search Gesture** (Accessibility shortcut) with an **AGSL Gesture Ripple Reveal** animation, or from the **Home-Screen Search Widget**.
-- **Pixel-Inspired Material 3 Expressive Design:** Features a clean Pixel Settings layout, **Pitch-Black AMOLED** theme, optional window blur, custom app icons, per-app language selection, and customizable haptic feedback.
-- **Built-in Updater & Backup:** Automatic GitHub Releases update checks and full JSON configuration export/import.
-
----
+### Triggers & Material 3 UI
+- **Open From Anywhere:** Launch as your **Default Assistant** (`ACTION_ASSIST`), via the **Universal Search Gesture** with an **origin-based AGSL wave reveal**, or from the home-screen widget.
+- **Pixel-Inspired Design:** Material 3 Expressive layout with a pitch-black AMOLED theme, optional blur, custom app icons, per-app language, haptics, and full JSON backup/restore.
 
 ## Installation
 
 1. Download the latest APK from [**GitHub Releases**](https://github.com/aislingheart/komorebi/releases/latest):
    - **`app-arm64-v8a-release.apk`** — recommended for most modern Android phones (smaller download).
-   - **`app-release.apk`** — universal APK supporting `arm64-v8a`, `armeabi-v7a`, and `x86_64`.
-2. Install the APK on any device running **Android 8.0 (API 26) or newer**.
-3. *(Android 13+)* If you enable the **Universal Search Gesture** (Accessibility) or **Notification Listener** and Android blocks the toggle, open **Settings → Apps → Komorebi → ⋮ (top-right) → Allow restricted settings**, then re-enable the permission.
+   - **`app-release.apk`** — universal APK (`arm64-v8a`, `armeabi-v7a`, `x86_64`).
+2. Install on any device running **Android 8.0 (API 26) or newer**.
 
----
+> [!NOTE]
+> On **Android 13+**, if Android blocks enabling the **Universal Search Gesture** (Accessibility) or **Notification Listener**, open **Settings → Apps → Komorebi → ⋮ → Allow restricted settings**, then try again.
 
-## Permissions & Privileged Mode
+## Permissions
 
-Komorebi requests permissions **only** for the features you choose to enable:
+Komorebi only requests permissions for features you choose to enable:
 
-| Capability | Permission / Service | Purpose |
+| Feature | Permission / Service | Purpose |
 | --- | --- | --- |
-| Universal Search Gesture & Screen Actions | Accessibility Service | Open the command palette from any app, grab screen text, lock screen, or take screenshots |
-| Notification Digest & Media Controls | Notification Listener | Summarize notifications and control active media sessions |
-| Default Assistant | Voice Interaction / Assist | Launch Komorebi from the system assistant gesture or power/home hold |
+| Universal Search Gesture & Screen Actions | Accessibility Service | Launch from any app, extract screen text, lock screen, or take screenshots |
+| Notification Digest & Media Controls | Notification Listener | Summarize notifications and control active media playback |
+| Default Assistant | Voice Interaction / Assist | Launch from the system assistant gesture or power/home button hold |
 | Health Queries | Health Connect | Read local steps, sleep, heart rate, weight, and workout data on-device |
-| System Toggles & Advanced Actions *(Optional)* | **Shizuku** or **Root** | Run privileged system commands without needing a PC |
-
----
+| Advanced System Toggles *(Optional)* | **Shizuku** or **Root** | Run privileged system commands without a PC |
 
 ## Building from Source
 
-### Prerequisites
-- **JDK 21**
-- **Android SDK** (configured via `ANDROID_HOME` or `local.properties`)
-
-### Build & Test
+**Prerequisites:** JDK 21 and Android SDK (configured via `ANDROID_HOME` or `local.properties`).
 
 ```bash
 git clone https://github.com/aislingheart/komorebi.git
@@ -119,21 +90,17 @@ cd komorebi
 ./gradlew :app:testDebugUnitTest
 ```
 
-Signed release builds use a local `~/.android/komorebi-signing.properties` file (`storeFile`, `storePassword`, `keyAlias`, `keyPassword`) if present; otherwise `./gradlew :app:assembleRelease` produces unsigned release APKs.
+Signed release builds automatically read `~/.android/komorebi-signing.properties` (`storeFile`, `storePassword`, `keyAlias`, `keyPassword`) when present; otherwise `./gradlew :app:assembleRelease` produces unsigned APKs.
 
----
+## Credits
 
-## Credits & Acknowledgments
-
-Komorebi is developed by [Aisling](https://aislingheart.github.io/Portfolio/) and builds upon the work of these open-source projects and ecosystems:
+Developed by [Aisling](https://aislingheart.github.io/Portfolio/) and built with inspiration and foundations from:
 
 - [**Essentials**](https://github.com/sameerasw/essentials) by Sameera Sandakelum — foundational Android codebase and Material 3 architecture.
-- [**Vicinae**](https://github.com/vicinaehq/vicinae) — launcher design and `@vicinae/api` extension ecosystem inspiration.
-- [**Raycast Extensions**](https://github.com/raycast/extensions) — `@raycast/api` compatibility and community extension catalog.
+- [**Vicinae**](https://github.com/vicinaehq/vicinae) — launcher design and `@vicinae/api` extension ecosystem.
+- [**Raycast Extensions**](https://github.com/raycast/extensions) — `@raycast/api` compatibility and community catalog.
 - [**emojis.json**](https://gist.github.com/oliveratgithub/0bf11a9aff0d6da7b46f1490f86a71eb) & [**generate-kaomoji**](https://github.com/kurochenko/generate-kaomoji) — emoji and kaomoji datasets.
-
----
 
 ## License
 
-Komorebi is licensed under the [**MIT License**](LICENSE).
+Licensed under the [**MIT License**](LICENSE) (original upstream copyright © Sameera Sandakelum).
