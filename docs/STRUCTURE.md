@@ -7,9 +7,9 @@ This document outlines the package layout and file organization of the Komorebi 
 ## High-Level Directory Overview
 
 ```
-app/src/main/java/com/sameerasw/essentials/
+app/src/main/java/com/aislingheart/komorebi/
 ├── MainActivity.kt                  # Root Activity launching main Jetpack Compose UI
-├── EssentialsApp.kt                 # Application subclass handling global app initialization
+├── KomorebiApp.kt                 # Application subclass handling global app initialization
 ├── data/                            # Data access, repositories, preferences, and data sources
 │   ├── model/                       # Data models & DTOs
 │   └── repository/                  # Repositories (SettingsRepository, UpdateRepository, etc.)
@@ -29,7 +29,7 @@ app/src/main/java/com/sameerasw/essentials/
 │   │   ├── cards/                   # Material 3 cards (IconToggleItem, FeatureCard, etc.)
 │   │   ├── containers/              # Card container layouts (RoundedCardContainer, etc.)
 │   │   ├── pickers/                 # Segmented and multi-select pickers
-│   │   └── sheets/                  # Standard bottom sheets (EssentialsBottomSheet, etc.)
+│   │   └── sheets/                  # Standard bottom sheets (KomorebiBottomSheet, etc.)
 │   └── features/                    # Feature-based UI modules
 │       ├── apps/                    # App standby & user dictionary controls
 │       ├── audio/                   # ShutUp media ducking & sound mode tiles

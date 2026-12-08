@@ -1,0 +1,1 @@
+Komorebi v0.13.0: Stale-while-revalidate FTS4 search index overhaul, Zero-Query Now strip, universal clipboard/tasks/memory search, unified result action sheet, custom aliases & visual routine builder, Index Control Center + document content indexing, and full com.aislingheart.komorebi package migration.

@@ -201,7 +201,7 @@
     </queries>
 
     <application
-        android:name=".EssentialsApp"
+        android:name=".KomorebiApp"
         android:allowBackup="true"
         android:dataExtractionRules="@xml/data_extraction_rules"
         android:enableOnBackInvokedCallback="true"
@@ -256,7 +256,7 @@
             android:name=".ui.activities.PixelSearchResultsActivity"
             android:excludeFromRecents="true"
             android:exported="true"
-            android:label="@string/essential_search_label"
+            android:label="@string/komorebi_search_label"
             android:launchMode="singleTask"
             android:taskAffinity=""
             android:theme="@style/Theme.Komorebi.WallpaperTranslucent"
@@ -300,6 +300,12 @@
             android:theme="@style/Theme.Komorebi" />
 
         <activity
+            android:name=".ui.activities.IndexControlActivity"
+            android:exported="false"
+            android:label="Index Control"
+            android:theme="@style/Theme.Komorebi" />
+
+        <activity
             android:name=".FeatureSettingsActivity"
             android:exported="false"
             android:label="@string/label_feature_settings"
@@ -329,7 +335,7 @@
 
 
         <service
-            android:name=".services.EssentialsVoiceInteractionService"
+            android:name=".services.KomorebiVoiceInteractionService"
             android:exported="true"
             android:label="@string/app_name"
             android:permission="android.permission.BIND_VOICE_INTERACTION">
@@ -342,12 +348,12 @@
         </service>
 
         <service
-            android:name=".services.EssentialsVoiceInteractionSessionService"
+            android:name=".services.KomorebiVoiceInteractionSessionService"
             android:exported="true"
             android:permission="android.permission.BIND_VOICE_INTERACTION" />
 
         <service
-            android:name=".services.EssentialsRecognitionService"
+            android:name=".services.KomorebiRecognitionService"
             android:exported="true"
             android:label="@string/app_name">
             <intent-filter>
@@ -398,7 +404,7 @@
             android:name=".services.receivers.DownloadUpdateReceiver"
             android:exported="false">
             <intent-filter>
-                <action android:name="com.sameerasw.essentials.ACTION_DOWNLOAD_UPDATE" />
+                <action android:name="com.aislingheart.komorebi.ACTION_DOWNLOAD_UPDATE" />
             </intent-filter>
         </receiver>
 

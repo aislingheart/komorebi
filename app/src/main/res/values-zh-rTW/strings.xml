@@ -68,18 +68,6 @@
     <string name="like_song_settings_desc">這項功能需要通知設定權限以偵測目前播放的媒體及觸發喜歡功能，請在下方將其開啟。</string>
     <string name="like_song_toast_enabled">顯示彈出式訊息</string>
     <string name="like_song_aod_overlay_title">疊加在螢幕長亮模式上</string>
-    <string name="feat_essentials_on_display_title">簡約一覽</string>
-    <string name="feat_essentials_on_display_desc">在螢幕長亮模式中一覽媒體與資訊</string>
-    <string name="essentials_on_display_docked_mode_title">底座模式</string>
-    <string name="essentials_on_display_docked_mode_desc">播放音樂時，永遠保持螢幕長亮模式</string>
-    <string name="essentials_on_display_respect_notifications_title">允許插播新通知</string>
-    <string name="essentials_on_display_respect_notifications_desc">暫停顯示以插播新通知</string>
-    <string name="essentials_on_display_random_shapes_title">隨機形狀</string>
-    <string name="essentials_on_display_random_shapes_desc">使用各式 Material You 形狀來顯示專輯封面</string>
-    <string name="essentials_on_display_album_art_title">專輯封面</string>
-    <string name="essentials_on_display_clock_title">時鐘</string>
-    <string name="essentials_on_display_force_fill_while_charging_title">永遠在充電時顯示</string>
-    <string name="essentials_on_display_force_fill_while_charging_desc">在充電時無論選擇的模式強制使用填滿模式</string>
     <string name="label_size">大小</string>
     <string name="feat_notification_glance_title">通知一覽</string>
     <string name="feat_notification_glance_desc">當有未讀通知時，開啟螢幕長亮模式</string>
@@ -645,7 +633,6 @@
     <string name="downloading_update_progress">Downloading update (%1$d%%)</string>
     <string name="update_download_failed">Download failed</string>
     <string name="perm_accessibility_desc_remap">需要攔截硬體按鈕事件</string>
-    <string name="perm_accessibility_desc_essentials_on_display">必須在螢幕關閉時攔截音量鍵事件，以觸發簡約一覽覆蓋層。</string>
     <string name="perm_accessibility_desc_night_light">需要監控前台應用程式。</string>
     <string name="perm_write_secure_title">寫入安全設定</string>
     <string name="perm_write_secure_desc_common">狀態欄圖示和鎖定畫面安全所需</string>
@@ -776,7 +763,6 @@
     <string name="action_what_is_this">這是什麼？</string>
     <string name="update_available_title">有可用更新</string>
     <string name="about_desc_your_android">一覽您裝置的硬體與軟體規格。這些資訊取自 GSMArena 及系統內容，提供關於您的 Android 裝置的全面概覽。</string>
-    <string name="about_desc_essentials_on_display">簡約一覽會在您播放音樂時，以及播放狀態發生變化時，於鎖定畫面顯示「正在播放」的視窗。\n\n若您的裝置不支援在 AOD 上疊加覆蓋視窗，您可以在充電時，改為使用 Android 設定中新增的「氛圍」螢幕保護程式作為替代方案。</string>
     <string name="about_desc_notification_lighting">「通知燈效」功能會在您收到通知時，增添精美的邊框燈光效果。\n\n您可以自訂動畫風格、顏色及行為模式。即使螢幕關閉（視原廠而定）或疊加在當前應用程式上方時，此功能仍可運作。請透過提供的控制項，選擇應用程式、通知優先級，或設定應觸發此效果的條件。若您的原廠不支援在 AOD 上方疊加顯示，請使用下方提供的「環境顯示」選項。</string>
     <string name="about_desc_screen_off_widget">通過點擊一個透明的、可調整大小的小組件輕鬆關閉螢幕，該小組件不會在主畫面上新增圖示或任何雜亂。</string>
     <string name="about_desc_statusbar_icons">Take full control over your status bar.\n\nHide individual icons like WiFi, Bluetooth, or cellular data, hide all system or notification icons at once, or only hide system icons while the device is locked. Smart visibility can hide mobile data automatically when WiFi is connected or in certain modes.\n\nYou can also show seconds in the clock, change its position or hide it, show the battery percentage, hide the camera and microphone chips, or hide the entire status bar. Some advanced flags need Shizuku or Root.\n\nThese are AOSP controls, so your device OS might not respect all of them.</string>

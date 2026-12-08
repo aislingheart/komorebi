@@ -64,18 +64,6 @@
     <string name="like_song_settings_desc">Diese Funktion erfordert Zugriff auf Benachrichtigungen, um die aktuell wiedergegebenen Medien zu erkennen und die entsprechende Aktion auszulösen. Bitte aktiviere diese Funktion unten.</string>
     <string name="like_song_toast_enabled">Toast-Nachricht anzeigen</string>
     <string name="like_song_aod_overlay_title">Overlay im AOD anzeigen</string>
-    <string name="feat_essentials_on_display_title">Komorebi-on-Display</string>
-    <string name="feat_essentials_on_display_desc">Medien und Informationen im Always-on-Display auf einen Blick</string>
-    <string name="essentials_on_display_docked_mode_title">Dock-Modus</string>
-    <string name="essentials_on_display_docked_mode_desc">Das Overlay dauerhaft eingeblendet lassen, während Musik auf dem Always-on-Display läuft</string>
-    <string name="essentials_on_display_respect_notifications_title">Respect new notifications</string>
-    <string name="essentials_on_display_respect_notifications_desc">Briefly disable for new notifications</string>
-    <string name="essentials_on_display_random_shapes_title">Zufällige Formen</string>
-    <string name="essentials_on_display_random_shapes_desc">Verwendet verschiedene Material 3 Formen für das Albumcover</string>
-    <string name="essentials_on_display_album_art_title">Album art</string>
-    <string name="essentials_on_display_clock_title">Clock</string>
-    <string name="essentials_on_display_force_fill_while_charging_title">Immer während des Ladevorgangs verwenden</string>
-    <string name="essentials_on_display_force_fill_while_charging_desc">Erzwinge den Füllen-Modus, wenn das Gerät lädt.</string>
     <string name="label_size">Größe</string>
     <string name="feat_notification_glance_title">Blick auf die Benachrichtigungen</string>
     <string name="feat_notification_glance_desc">AOD eingeschaltet lassen, solange Benachrichtigungen ausstehen</string>
@@ -592,7 +580,6 @@
     <string name="perm_default_browser_title">Standardbrowser</string>
     <string name="perm_default_browser_desc">Benötigt für die effiziente Verwaltung von Links</string>
     <string name="perm_accessibility_desc_remap">Benötigt zum Abfangen von Hardware-Tastenereignissen</string>
-    <string name="perm_accessibility_desc_essentials_on_display">Required to intercept volume key events while the screen is off to trigger the Komorebi On Display overlay.</string>
     <string name="perm_accessibility_desc_night_light">Benötigt zur Überwachung von Vordergrundanwendungen.</string>
     <string name="perm_write_secure_title">Beschreibbare Sicherheitseinstellungen</string>
     <string name="perm_write_secure_desc_common">Beschreibung der allgemeinen, sicheren Schreibberechtigung</string>
@@ -717,9 +704,6 @@
     <string name="action_what_is_this">Was ist das?</string>
     <string name="update_available_title">Aktualisierung verfügbar</string>
     <string name="about_desc_your_android">Sieh dir deine Hardware- und Software-Spezifikationen im Detail an. Diese Informationen werden von GSMArena und den Systemeigenschaften abgerufen, um dir einen umfassenden Überblick über dein Android-Gerät zu geben.</string>
-    <string name="about_desc_essentials_on_display">„Komorebi On Display“ zeigt eine „Now Playing“-Anzeige auf dem Sperrbildschirm an, wenn Musik läuft und sich die Wiedergabe ändert.
-
-Falls Ihr Gerät keine Overlays über dem Always-On-Display (AOD) unterstützt, können Sie alternativ den in den Android-Einstellungen verfügbaren Bildschirmschoner „Ambiente“ verwenden, während das Gerät geladen wird.</string>
     <string name="about_desc_notification_lighting">Benachrichtigungslich sorgt für einen schönen Randbeleuchtungseffekt, wenn du eine Benachrichtigung erhälst.\n\nDu kannst den Animationsstil, die Farben und das Verhalten individuell anpassen. Die Funktion ist auch bei ausgeschaltetem Bildschirm (abhängig vom Hersteller) oder über der aktuellen App verfügbar. Wähle Apps, Benachrichtigungsprioritäten oder welches Verhalten das Benachrichtigungslich haben soll mit den entsprechen Steuerungselementen aus. Falls dein Hersteller Overlays über dem Always-On-Display nicht unterstützt, nutze die unten aufgeführte Option „Ambient-Display“.</string>
     <string name="about_desc_screen_off_widget">Schalte den Bildschirm ganz einfach mit einem Fingertipp auf ein transparentes, in der Größe anpassbares Widget aus, das deinen Startbildschirm weder mit Symbolen noch mit unnötigen Elementen überfüllt.</string>
     <string name="about_desc_statusbar_icons">Take full control over your status bar.\n\nHide individual icons like WiFi, Bluetooth, or cellular data, hide all system or notification icons at once, or only hide system icons while the device is locked. Smart visibility can hide mobile data automatically when WiFi is connected or in certain modes.\n\nYou can also show seconds in the clock, change its position or hide it, show the battery percentage, hide the camera and microphone chips, or hide the entire status bar. Some advanced flags need Shizuku or Root.\n\nThese are AOSP controls, so your device OS might not respect all of them.</string>

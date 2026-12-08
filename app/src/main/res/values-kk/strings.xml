@@ -87,18 +87,6 @@
     <string name="like_song_settings_desc">Бұл мүмкіндік ойнатылып жатқан медианы анықтау және ұнату әрекетін орындау үшін хабарландыруларға кіру рұқсатын талап етеді. Оны төменде қосыңыз.</string>
     <string name="like_song_toast_enabled">Қалқымалы хабарламаны көрсету</string>
     <string name="like_song_aod_overlay_title">AOD экранында оверлейді көрсету</string>
-    <string name="feat_essentials_on_display_title">Komorebi On Display</string>
-    <string name="feat_essentials_on_display_desc">AOD-те медиа мен ақпаратты қарау</string>
-    <string name="essentials_on_display_docked_mode_title">Док режимі</string>
-    <string name="essentials_on_display_docked_mode_desc">Таймаутсыз</string>
-    <string name="essentials_on_display_respect_notifications_title">Жаңа хабарландыруларды ескеру</string>
-    <string name="essentials_on_display_respect_notifications_desc">Жаңа хабарландырулар үшін уақытша өшіру</string>
-    <string name="essentials_on_display_random_shapes_title">Кездейсоқ пішіндер</string>
-    <string name="essentials_on_display_random_shapes_desc">Кездейсоқ Material You пішіндерін пайдалану</string>
-    <string name="essentials_on_display_album_art_title">Альбом мұқабасы</string>
-    <string name="essentials_on_display_clock_title">Сағат</string>
-    <string name="essentials_on_display_force_fill_while_charging_title">Зарядтау кезінде әрқашан пайдалану</string>
-    <string name="essentials_on_display_force_fill_while_charging_desc">Тек қосылған құрылғылар үшін</string>
     <string name="label_size">Size</string>
     <string name="feat_notification_glance_title">Обзор уведомлений</string>
     <string name="feat_notification_glance_desc">Не отключать AOD, пока ожидаются уведомления</string>
@@ -277,7 +265,6 @@
     <string name="tile_dynamic_night_light">Динамический ночной свет</string>
     <string name="tile_locked_security">Заблокировать безопасность</string>
     <string name="tile_app_lock">Блокировка приложения</string>
-    <string name="tile_essentials_on_display">Komorebi on Display</string>
     <string name="tile_mono_audio">Моно звук</string>
     <string name="tile_flashlight">Фонарик</string>
     <string name="flashlight_mode_sos">SOS</string>
@@ -720,7 +707,6 @@
     <string name="downloading_update_progress">Downloading update (%1$d%%)</string>
     <string name="update_download_failed">Download failed</string>
     <string name="perm_accessibility_desc_remap">Требуется для перехвата событий аппаратных кнопок</string>
-    <string name="perm_accessibility_desc_essentials_on_display">Required to intercept volume key events while the screen is off to trigger the Komorebi On Display overlay.</string>
     <string name="perm_accessibility_desc_night_light">Требуется для мониторинга приоритетных приложений.</string>
     <string name="perm_write_secure_title">Запись настроек безопасности</string>
     <string name="perm_write_secure_desc_common">Требуется для значков в строке состояния и защиты при блокировке экрана</string>
@@ -860,7 +846,6 @@
     <string name="action_what_is_this">Что это?</string>
     <string name="update_available_title">Доступно обновление</string>
     <string name="about_desc_your_android">Подробно ознакомьтесь со спецификациями аппаратного и программного обеспечения вашего устройства. Эта информация взята из GSMArena и системных свойств, чтобы предоставить полный обзор вашего Android-устройства.</string>
-    <string name="about_desc_essentials_on_display">Komorebi On Display shows a Now Playing overlay on your lock screen when music is playing and playback changes. \n\nIf your device does not support overlays over AOD, you can opt for the Ambience screensaver added in your Android settings as an alternative while charging.</string>
     <string name="about_desc_notification_lighting">Подсветка уведомлений добавляет красивый эффект боковой подсветки при получении уведомлений.\n\nВы можете настроить стиль, цвета и поведение анимации. Он работает, даже когда экран выключен (зависит от OEM) или находится поверх текущего приложения. Выберите приложения, приоритет уведомлений или поведение, при котором оно должно запускаться, с помощью заданных элементов управления. Если ваш OEM-производитель не поддерживает наложения выше AOD, подайте в суд на опцию Ambient display, указанную ниже.</string>
     <string name="about_desc_screen_off_widget">Легко выключите экран, коснувшись прозрачного виджета с изменяемым размером, который не добавляет значков или беспорядка на главный экран.</string>
     <string name="about_desc_statusbar_icons">Take full control over your status bar.\n\nHide individual icons like WiFi, Bluetooth, or cellular data, hide all system or notification icons at once, or only hide system icons while the device is locked. Smart visibility can hide mobile data automatically when WiFi is connected or in certain modes.\n\nYou can also show seconds in the clock, change its position or hide it, show the battery percentage, hide the camera and microphone chips, or hide the entire status bar. Some advanced flags need Shizuku or Root.\n\nThese are AOSP controls, so your device OS might not respect all of them.</string>
@@ -959,7 +944,6 @@
     <string name="diy_category_apps">Apps</string>
     <string name="diy_category_system">System</string>
     <string name="diy_category_sound_media">Sound &amp; Media</string>
-    <string name="diy_category_essentials">Komorebi Tweaks</string>
     <string name="diy_category_system_screen">System &amp; Screen</string>
     <string name="diy_category_battery_power">Battery &amp; Power</string>
     <string name="diy_category_time_schedule">Time &amp; Schedule</string>
@@ -997,7 +981,6 @@
     <string name="diy_action_like_current_song">Like Current Song</string>
     <string name="diy_action_circle_to_search">Circle to Search</string>
     <string name="diy_action_pin_app">Pin Foreground App</string>
-    <string name="diy_action_sometimes_essentials">Komorebi Actions</string>
     <string name="diy_action_freeze_tag">Freeze by Tags</string>
     <string name="diy_action_open_app">Қолданбаны ашу</string>
     <string name="diy_action_hotspot_on">Turn On Hotspot</string>

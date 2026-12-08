@@ -40,5 +40,5 @@ To prevent monolithic ViewModel anti-patterns, state management is split across 
 
 ## Data Access & Persistence
 
-- **`SettingsRepository`**: Wraps `SharedPreferences` (`essentials_prefs`) using Gson JSON serialization for complex object sets (e.g., pinned feature keys, DNS presets, standby app lists).
+- **`SettingsRepository`**: Wraps `SharedPreferences` (`komorebi_prefs`) using Gson JSON serialization for complex object sets (e.g., pinned feature keys, DNS presets, standby app lists).
 - **System Settings Interoperability**: Uses `WRITE_SECURE_SETTINGS` to modify system secure settings (e.g., `doze_always_on`, `refresh_rate_mode`, `icon_blacklist`).

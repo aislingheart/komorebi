@@ -41,11 +41,11 @@ grant_permissions() {
 
     # Enable Services
     # Notification Listener
-    LISTENER="$PKG/com.sameerasw.essentials.services.NotificationListener"
+    LISTENER="$PKG/com.aislingheart.komorebi.services.NotificationListener"
     adb shell settings put secure enabled_notification_listeners $LISTENER
 
     # Accessibility Service
-    ACCESSIBILITY="$PKG/com.sameerasw.essentials.services.tiles.ScreenOffAccessibilityService"
+    ACCESSIBILITY="$PKG/com.aislingheart.komorebi.services.SearchGestureAccessibilityService"
     adb shell settings put secure enabled_accessibility_services $ACCESSIBILITY
     adb shell settings put secure accessibility_enabled 1
 

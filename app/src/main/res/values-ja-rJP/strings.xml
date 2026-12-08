@@ -68,18 +68,6 @@
     <string name="like_song_settings_desc">この機能は、現在再生中のメディアを検出し「いいね」アクションをトリガーするために通知アクセスを必要とします。下記で有効にしてください。</string>
     <string name="like_song_toast_enabled">トーストメッセージを表示</string>
     <string name="like_song_aod_overlay_title">AODにオーバーレイを表示</string>
-    <string name="feat_essentials_on_display_title">Komorebi on Display</string>
-    <string name="feat_essentials_on_display_desc">AODにメディアと情報を表示</string>
-    <string name="essentials_on_display_docked_mode_title">ドックモード</string>
-    <string name="essentials_on_display_docked_mode_desc">Keep the overlay visible indefinitely while music is playing on AOD</string>
-    <string name="essentials_on_display_respect_notifications_title">新しい通知を尊重する</string>
-    <string name="essentials_on_display_respect_notifications_desc">新しい通知が届いた際に一時的に無効にする</string>
-    <string name="essentials_on_display_random_shapes_title">ランダムな形</string>
-    <string name="essentials_on_display_random_shapes_desc">Use various Material 3 shapes for the album art</string>
-    <string name="essentials_on_display_album_art_title">アルバムアート</string>
-    <string name="essentials_on_display_clock_title">時計</string>
-    <string name="essentials_on_display_force_fill_while_charging_title">充電中は必ず使用</string>
-    <string name="essentials_on_display_force_fill_while_charging_desc">デバイスが充電されると、選択されたモードに関係なく強制的にフィルモードになります</string>
     <string name="label_size">サイズ</string>
     <string name="feat_notification_glance_title">通知を表示</string>
     <string name="feat_notification_glance_desc">Keep AOD on while notifications are pending</string>
@@ -645,7 +633,6 @@
     <string name="downloading_update_progress">Downloading update (%1$d%%)</string>
     <string name="update_download_failed">Download failed</string>
     <string name="perm_accessibility_desc_remap">ハードウェアボタンイベントをインターセプトするために必要</string>
-    <string name="perm_accessibility_desc_essentials_on_display">Required to intercept volume key events while the screen is off to trigger the Komorebi On Display overlay.</string>
     <string name="perm_accessibility_desc_night_light">フォグラウンドアプリを検知するために必要です。</string>
     <string name="perm_write_secure_title">セキュア設定を書き込む</string>
     <string name="perm_write_secure_desc_common">ステータスバーアイコンの編集とロック画面のセキュリティに必要</string>
@@ -776,7 +763,6 @@
     <string name="action_what_is_this">これは何？</string>
     <string name="update_available_title">アップデートがあります</string>
     <string name="about_desc_your_android">お使いのデバイスのハードウェアおよびソフトウェア仕様を詳細に確認することができます。この情報はGSMArenaおよびシステムプロパティから取得され、Androidデバイスの包括的な概要を提供します。</string>
-    <string name="about_desc_essentials_on_display">Komorebi on Displayは、音楽の再生中や再生内容が変更されたときに、ロック画面に再生中のオーバーレイを表示します。\n\nデバイスがAOD経由のオーバーレイをサポートしていない場合は、充電中に Android 設定で追加されたアンビエンス スクリーンセーバーを代替手段として選択できます。</string>
     <string name="about_desc_notification_lighting">通知ライトは、通知を受け取った際に美しいエッジライティング効果を追加します。\n\nアニメーションのスタイル、色、動作をカスタマイズできます。画面がオフの場合でも、または現在使用しているアプリの画面上に表示されている場合でも機能します(OEMによって異なります)。アプリ、通知の優先度、またはトリガーする動作を、指定されたコントロールから選択してください。お使いのOEMがAOD上のオーバーレイをサポートしていない場合は、下記のアンビエントディスプレイオプションをご利用ください。</string>
     <string name="about_desc_screen_off_widget">ホーム画面にアイコンや雑然としたものを追加しない、透明でサイズ変更可能なウィジェットをタップするだけで、簡単に画面をオフにできます。</string>
     <string name="about_desc_statusbar_icons">Take full control over your status bar.\n\nHide individual icons like WiFi, Bluetooth, or cellular data, hide all system or notification icons at once, or only hide system icons while the device is locked. Smart visibility can hide mobile data automatically when WiFi is connected or in certain modes.\n\nYou can also show seconds in the clock, change its position or hide it, show the battery percentage, hide the camera and microphone chips, or hide the entire status bar. Some advanced flags need Shizuku or Root.\n\nThese are AOSP controls, so your device OS might not respect all of them.</string>

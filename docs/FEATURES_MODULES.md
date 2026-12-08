@@ -32,5 +32,5 @@ This document describes all 17 feature modules in `ui/features/` and their respe
 
 ### 6. `ui/features/system/`
 - **Composables**: `StatusBarIconSettingsUI.kt`, `NavigationSettingsUI.kt`, `OtherCustomizationsSettingsUI.kt`, `TextAnimationsSettingsUI.kt`, `LockScreenClockSettingsUI.kt`, `CalendarSyncSettingsUI.kt`, `KeyboardSettingsUI.kt`, `LiveWallpaperSettingsUI.kt`
-- **Sheets**: `SometimesEssentialsSettingsSheet.kt`
+- **Sheets**: `KomorebiSettingsSheet.kt`
 - **Purpose**: System status bar icon hiding, animation duration scales, lock screen typography, and IME keyboard settings.

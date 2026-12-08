@@ -85,18 +85,6 @@
     <string name="like_song_settings_desc">تتطلب هذه الميزة الوصول إلى الإشعارات لاكتشاف الوسائط التي يتم تشغيلها حالياً وتشغيل إجراء الإعجاب. يرجى تمكين ذلك أدناه.</string>
     <string name="like_song_toast_enabled">عرض رسالة منبثقة</string>
     <string name="like_song_aod_overlay_title">إظهار التراكب على AOD</string>
-    <string name="feat_essentials_on_display_title">Komorebi On Display</string>
-    <string name="feat_essentials_on_display_desc">ألقِ نظرة على الوسائط والمعلومات على AOD</string>
-    <string name="essentials_on_display_docked_mode_title">وضع التوصيل</string>
-    <string name="essentials_on_display_docked_mode_desc">بدون مهلة زمنية</string>
-    <string name="essentials_on_display_respect_notifications_title">احترام الإشعارات الجديدة</string>
-    <string name="essentials_on_display_respect_notifications_desc">تعطيل مؤقت عند وصول إشعارات جديدة</string>
-    <string name="essentials_on_display_random_shapes_title">أشكال عشوائية</string>
-    <string name="essentials_on_display_random_shapes_desc">استخدام أشكال Material You عشوائية</string>
-    <string name="essentials_on_display_album_art_title">غلاف الألبوم</string>
-    <string name="essentials_on_display_clock_title">الساعة</string>
-    <string name="essentials_on_display_force_fill_while_charging_title">الاستخدام دائماً أثناء الشحن</string>
-    <string name="essentials_on_display_force_fill_while_charging_desc">فرض وضع التعبئة عند توصيل الجهاز بالشاحن بغض النظر عن الوضع المحدد</string>
     <string name="label_size">الحجم</string>
     <string name="feat_notification_glance_title">لمحة الإشعارات</string>
     <string name="feat_notification_glance_desc">أبقِ AOD مفعلاً عند وجود إشعارات معلقة</string>
@@ -274,7 +262,6 @@
     <string name="tile_dynamic_night_light">الإضاءة الليلية الديناميكية</string>
     <string name="tile_locked_security">الحماية المقفلة</string>
     <string name="tile_app_lock">قفل التطبيق</string>
-    <string name="tile_essentials_on_display">Komorebi On Display</string>
     <string name="tile_mono_audio">صوت أحادي</string>
     <string name="tile_flashlight">مصباح يدوي</string>
     <string name="flashlight_mode_sos">SOS</string>
@@ -716,7 +703,6 @@
     <string name="downloading_update_progress">جارٍ تنزيل التحديث (%1$d%%)</string>
     <string name="update_download_failed">فشل التنزيل</string>
     <string name="perm_accessibility_desc_remap">مطلوب لاعتراض أحداث أزرار الجهاز</string>
-    <string name="perm_accessibility_desc_essentials_on_display">مطلوب لاعتراض أحداث أزرار الصوت أثناء إيقاف تشغيل الشاشة لتشغيل تراكب Komorebi On Display.</string>
     <string name="perm_accessibility_desc_night_light">مطلوب لمراقبة التطبيقات في المقدمة.</string>
     <string name="perm_write_secure_title">كتابة الإعدادات الآمنة</string>
     <string name="perm_write_secure_desc_common">مطلوب لأيقونات شريط الحالة وحماية الشاشة المقفلة</string>
@@ -851,7 +837,6 @@
     <string name="action_what_is_this">ما هذا؟</string>
     <string name="update_available_title">تحديث متاح</string>
     <string name="about_desc_your_android">ألقِ نظرة على مواصفات جهازك من الأجهزة والبرامج بالتفصيل. يتم جلب هذه المعلومات من GSMArena وخصائص النظام لتوفير نظرة شاملة على جهاز أندرويد الخاص بك.</string>
-    <string name="about_desc_essentials_on_display">تعرض ميزة Komorebi On Display تراكب Now Playing على شاشة القفل عند تشغيل الموسيقى وتغيرات التشغيل.\n\nإذا كان جهازك لا يدعم التراكبات فوق AOD، يمكنك اختيار شاشة التوقف Ambience المضافة في إعدادات أندرويد كبديل أثناء الشحن.</string>
     <string name="about_desc_notification_lighting">تضيف إضاءة الإشعارات تأثير إضاءة حواف جميل عند استلام الإشعارات.\n\nيمكنك تخصيص نمط الحركة والألوان والسلوك. تعمل حتى عند إيقاف تشغيل الشاشة (حسب الشركة المصنعة) أو فوق تطبيقك الحالي. اختر التطبيقات أو أولوية الإشعارات أو السلوك الذي يجب تشغيله من عناصر التحكم المتاحة. إذا كانت الشركة المصنعة لا تدعم التراكبات فوق AOD، فاستخدم خيار العرض المحيطي أدناه.</string>
     <string name="about_desc_screen_off_widget">أوقف تشغيل الشاشة بسهولة بنقرة واحدة على أداة شفافة قابلة لتغيير الحجم لا تضيف أيقونات أو أي فوضى إلى شاشتك الرئيسية.</string>
     <string name="about_desc_statusbar_icons">Take full control over your status bar.\n\nHide individual icons like WiFi, Bluetooth, or cellular data, hide all system or notification icons at once, or only hide system icons while the device is locked. Smart visibility can hide mobile data automatically when WiFi is connected or in certain modes.\n\nYou can also show seconds in the clock, change its position or hide it, show the battery percentage, hide the camera and microphone chips, or hide the entire status bar. Some advanced flags need Shizuku or Root.\n\nThese are AOSP controls, so your device OS might not respect all of them.</string>
@@ -948,7 +933,6 @@
     <string name="diy_category_apps">التطبيقات</string>
     <string name="diy_category_system">النظام</string>
     <string name="diy_category_sound_media">الصوت والوسائط</string>
-    <string name="diy_category_essentials">تعديلات Komorebi</string>
     <string name="diy_category_system_screen">النظام والشاشة</string>
     <string name="diy_category_battery_power">البطارية والطاقة</string>
     <string name="diy_category_time_schedule">الوقت والجدولة</string>
@@ -984,7 +968,6 @@
     <string name="diy_action_like_current_song">الإعجاب بالأغنية الحالية</string>
     <string name="diy_action_circle_to_search">Circle to Search</string>
     <string name="diy_action_pin_app">تثبيت التطبيق في المقدمة</string>
-    <string name="diy_action_sometimes_essentials">أساسي أحياناً</string>
     <string name="diy_action_freeze_tag">التجميد حسب الوسوم</string>
     <string name="diy_action_open_app">فتح تطبيق</string>
     <string name="diy_action_hotspot_on">تشغيل نقطة الاتصال</string>

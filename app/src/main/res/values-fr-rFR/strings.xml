@@ -68,18 +68,6 @@
     <string name="like_song_settings_desc">Cette fonctionnalité requiert l\'accès aux notifications pour détecter le média actuellement joué et déclencher l\'action de \"j\'aime\". Veuillez l\'activer ci-dessous.</string>
     <string name="like_song_toast_enabled">Afficher un message toast</string>
     <string name="like_song_aod_overlay_title">Afficher en superposition sur le mode Always-on</string>
-    <string name="feat_essentials_on_display_title">Komorebi On Display</string>
-    <string name="feat_essentials_on_display_desc">Aperçu du média joué et informations sur l\'écran Always-On</string>
-    <string name="essentials_on_display_docked_mode_title">Mode docké</string>
-    <string name="essentials_on_display_docked_mode_desc">Aucun délai</string>
-    <string name="essentials_on_display_respect_notifications_title">Respecter les nouvelles notifications</string>
-    <string name="essentials_on_display_respect_notifications_desc">Désactiver brièvement pour les nouvelles notifications</string>
-    <string name="essentials_on_display_random_shapes_title">Formes aléatoires</string>
-    <string name="essentials_on_display_random_shapes_desc">Utiliser des formes Material You aléatoires</string>
-    <string name="essentials_on_display_album_art_title">Couverture d\'album</string>
-    <string name="essentials_on_display_clock_title">Horloge</string>
-    <string name="essentials_on_display_force_fill_while_charging_title">Toujours utiliser pendant la recharge</string>
-    <string name="essentials_on_display_force_fill_while_charging_desc">Forcer le mode remplissage quand l\'appareil est branché indépendamment du mode sélectionné</string>
     <string name="label_size">Taille</string>
     <string name="feat_notification_glance_title">Aperçu des notifications</string>
     <string name="feat_notification_glance_desc">Garder le mode Always-on tant qu\'il y a des notifications</string>
@@ -645,7 +633,6 @@
     <string name="downloading_update_progress">Downloading update (%1$d%%)</string>
     <string name="update_download_failed">Download failed</string>
     <string name="perm_accessibility_desc_remap">Requis pour intercepter les appuis sur les boutons physiques</string>
-    <string name="perm_accessibility_desc_essentials_on_display">Requis pour intercepter les appuis sur le bouton volume quand l\'écran est éteint pour déclencher la superposition Komorebi On Display.</string>
     <string name="perm_accessibility_desc_night_light">Requis pour surveiller les applications en avant-plan.</string>
     <string name="perm_write_secure_title">Modifier les paramètres de sécurité</string>
     <string name="perm_write_secure_desc_common">Requise pour les icônes de la barre d\'état et la protection de l\'écran de verrouillage</string>
@@ -776,7 +763,6 @@
     <string name="action_what_is_this">Qu\'est-ce que c\'est ?</string>
     <string name="update_available_title">Mise à jour disponible</string>
     <string name="about_desc_your_android">Jetez un coup d\'œil aux spécifications matérielles et logicielles détaillées de votre appareil. Ces informations sont obtenues GSMArena et des propriétés système pour vous fournir un aperçu complet sur votre appareil Android.</string>
-    <string name="about_desc_essentials_on_display">Komorebi On Display affiche une fenêtre contextuelle « En cours de lecture » sur votre écran de verrouillage lorsque de la musique est en cours de lecture et que la lecture change. \n\nSi votre appareil ne prend pas en charge les fenêtres contextuelles sur le mode Always-on, vous pouvez opter pour l\'économiseur d\'écran « Ambience », disponible dans les paramètres Android, comme alternative pendant la recharge.</string>
     <string name="about_desc_notification_lighting">La fonctionnalité Notifications lumineuses ajoute un bel effet d\'éclairage des coins de l\'écran quand vous recevez une notification.\n\nYou pouvez personnaliser le style de l\'animation, les couleurs et le comportement. Cela marche même quand l\'écran est éteint (en fonction du constructeur de votre appareil) ou par dessus les applications actives. Choisissez des applis, des priorités de notifications, ou quoi que ce soit qui devrait la déclencher depuis les contrôles donnés. Si votre constructeur ne supporte pas les superpositions sur le mode Always-On, activez l\'option d\'éclairage ambiant trouvable ci-dessous.</string>
     <string name="about_desc_screen_off_widget">Éteignez facilement l\'écran avec un appui sur un widget transparent redimensionnable qui n\'ajoute aucune icône ou indice sur votre écran d\'accueil. </string>
     <string name="about_desc_statusbar_icons">Take full control over your status bar.\n\nHide individual icons like WiFi, Bluetooth, or cellular data, hide all system or notification icons at once, or only hide system icons while the device is locked. Smart visibility can hide mobile data automatically when WiFi is connected or in certain modes.\n\nYou can also show seconds in the clock, change its position or hide it, show the battery percentage, hide the camera and microphone chips, or hide the entire status bar. Some advanced flags need Shizuku or Root.\n\nThese are AOSP controls, so your device OS might not respect all of them.</string>

@@ -68,18 +68,6 @@
     <string name="like_song_settings_desc">Bu özellik, o anda oynatılan medyayı algılamak ve benzer eylemi tetiklemek için bildirim erişimi gerektirir. Lütfen aşağıdan etkinleştirin.</string>
     <string name="like_song_toast_enabled">Tost mesajını göster</string>
     <string name="like_song_aod_overlay_title">AOD\'de kaplamayı göster</string>
-    <string name="feat_essentials_on_display_title">Komorebi Açık Ekran</string>
-    <string name="feat_essentials_on_display_desc">AOD ile ilgili medya ve bilgilere göz atın</string>
-    <string name="essentials_on_display_docked_mode_title">Yerleşik mod</string>
-    <string name="essentials_on_display_docked_mode_desc">Zaman aşımı yok</string>
-    <string name="essentials_on_display_respect_notifications_title">Yeni bildirimleri göster</string>
-    <string name="essentials_on_display_respect_notifications_desc">Yeni bildirimler için geçici olarak devre dışı bırakın</string>
-    <string name="essentials_on_display_random_shapes_title">Rastgele şekiller</string>
-    <string name="essentials_on_display_random_shapes_desc">Rastgele Material You şekilleri kullan</string>
-    <string name="essentials_on_display_album_art_title">Albüm kapağı</string>
-    <string name="essentials_on_display_clock_title">Saat</string>
-    <string name="essentials_on_display_force_fill_while_charging_title">Şarjdayken her zaman kullan</string>
-    <string name="essentials_on_display_force_fill_while_charging_desc">Seçilen moddan bağımsız olarak, cihaz prize takılıyken Dolum modunu zorlar</string>
     <string name="label_size">Boyut</string>
     <string name="feat_notification_glance_title">Bildirim bakışı</string>
     <string name="feat_notification_glance_desc">Bildirimler beklemedeyken AOD\'yi açık tutun</string>
@@ -645,7 +633,6 @@
     <string name="downloading_update_progress">Downloading update (%1$d%%)</string>
     <string name="update_download_failed">Download failed</string>
     <string name="perm_accessibility_desc_remap">Donanım düğmesi olaylarını engellemek için gereklidir</string>
-    <string name="perm_accessibility_desc_essentials_on_display">Ekran kapalıyken ses seviyesi tuş olaylarını yakalayarak Komorebi Açık Ekran katmanını tetiklemek için gereklidir.</string>
     <string name="perm_accessibility_desc_night_light">Ön plan uygulamalarını izlemek için gereklidir.</string>
     <string name="perm_write_secure_title">Güvenli Ayarları Yaz</string>
     <string name="perm_write_secure_desc_common">Durum Çubuğu simgeleri ve Ekran Kilitli Güvenlik için gereklidir</string>
@@ -776,7 +763,6 @@
     <string name="action_what_is_this">Bu nedir?</string>
     <string name="update_available_title">Güncelleme Mevcut</string>
     <string name="about_desc_your_android">Cihazınızın donanım ve yazılım özelliklerine ayrıntılı olarak göz atın. Bu bilgiler, Android cihazınız hakkında kapsamlı bir genel bakış sağlamak için GSMArena ve sistem özelliklerinden alınır.</string>
-    <string name="about_desc_essentials_on_display">Komorebi Açık Ekran müzik çalarken ve oynatma değiştiğinde kilit ekranınızda Şimdi Çalıyor katmanını gösterir. \n\nCihazınız AOD katmanında gösterme özelliğini desteklemiyorsa, şarj sırasında alternatif olarak Android ayarlarınızda eklenen Ortam ekran koruyucusunu kullanabilirsiniz.</string>
     <string name="about_desc_notification_lighting">Bildirim Aydınlatması, bildirim aldığınızda güzel bir kenar aydınlatma efekti ekler.\n\nAnimasyon stilini, renklerini ve davranışını özelleştirebilirsiniz. Ekran kapalıyken (OEM\'e bağlı) veya mevcut uygulamanızın üstündeyken bile çalışır. Verilen kontrollerden uygulamaları, bildirim önceliğini veya hangi davranışı tetiklemesi gerektiğini seçin. Eğer OEM\'iniz AOD üzerindeki yer alan kaplamaları desteklemiyorsa, aşağıda bulunan Ortam ekranı seçeneğini kullanın.</string>
     <string name="about_desc_screen_off_widget">Ana ekranınıza simge veya herhangi bir karışıklık eklemeyen, şeffaf, yeniden boyutlandırılabilir bir widget\'a dokunarak ekranı kolayca kapatın.</string>
     <string name="about_desc_statusbar_icons">Take full control over your status bar.\n\nHide individual icons like WiFi, Bluetooth, or cellular data, hide all system or notification icons at once, or only hide system icons while the device is locked. Smart visibility can hide mobile data automatically when WiFi is connected or in certain modes.\n\nYou can also show seconds in the clock, change its position or hide it, show the battery percentage, hide the camera and microphone chips, or hide the entire status bar. Some advanced flags need Shizuku or Root.\n\nThese are AOSP controls, so your device OS might not respect all of them.</string>

@@ -21,7 +21,7 @@ Architecture conventions, state management patterns, UI component reuse and serv
 
 ### 1. State Management & ViewModel Integration
 - **Complete End-to-End Pipeline**: Ensure any new UI control or `FeatureRegistry.kt` entry is backed by a complete state flow:
-  - Provide typed getter and setter methods in [`SettingsRepository`](../app/src/main/java/com/sameerasw/essentials/data/repository/SettingsRepository.kt).
+  - Provide typed getter and setter methods in [`SettingsRepository`](../app/src/main/java/com/aislingheart/komorebi/data/repository/SettingsRepository.kt).
   - Expose reactive state (`mutableStateOf`) and mutator functions in the corresponding ViewModel (e.g. `MainViewModel`, `NetworksViewModel`).
   - Connect the UI composable and `FeatureRegistry.onToggle` directly to these ViewModel methods.
 - **Centralized Preference Keys**: Define all preference keys and helper accessors inside `SettingsRepository` to keep keys uniform and discoverable.
@@ -46,7 +46,7 @@ Architecture conventions, state management patterns, UI component reuse and serv
 ---
 
 ### 4. Component Reuse & Design System
-Leverage the rich design system components in `app/src/main/java/com/sameerasw/essentials/ui/core/` to maintain a consistent Material 3 Expressive interface:
+Leverage the rich design system components in `app/src/main/java/com/aislingheart/komorebi/ui/core/` to maintain a consistent Material 3 Expressive interface:
 - **Containers (`ui/core/containers/`)**:
   - `RoundedCardContainer`: Use for grouping related settings items.
   - `RoundedCardLazyContainer`: Use for scrolling list containers.
@@ -58,7 +58,7 @@ Leverage the rich design system components in `app/src/main/java/com/sameerasw/e
 - **Pickers (`ui/core/pickers/`)**:
   - `SegmentedPicker`, `MultiSegmentedPicker`: Use for connected button groups with built-in tactile feedback.
 - **Bottom Sheets (`ui/core/sheets/`)**:
-  - `EssentialsBottomSheet`, `PermissionsBottomSheet`, `FeatureHelpBottomSheet`: Use for modal sheets and feature guidance.
+  - `KomorebiBottomSheet`, `PermissionsBottomSheet`, `FeatureHelpBottomSheet`: Use for modal sheets and feature guidance.
 
 > [!TIP]
 > Always check `ui/core/` before creating custom cards, list items, or containers to ensure visual harmony and maintainability.

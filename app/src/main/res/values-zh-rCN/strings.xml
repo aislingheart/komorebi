@@ -88,18 +88,6 @@
     <string name="like_song_settings_desc">此功能需要通知使用权来检测当前播放的媒体并触发点赞操作，请在下方开启。</string>
     <string name="like_song_toast_enabled">显示提示消息</string>
     <string name="like_song_aod_overlay_title">在 AOD 上显示浮层</string>
-    <string name="feat_essentials_on_display_title">Komorebi 息屏显示</string>
-    <string name="feat_essentials_on_display_desc">在 AOD 上快速查看媒体和信息</string>
-    <string name="essentials_on_display_docked_mode_title">底座模式</string>
-    <string name="essentials_on_display_docked_mode_desc">无超时</string>
-    <string name="essentials_on_display_respect_notifications_title">优先显示新通知</string>
-    <string name="essentials_on_display_respect_notifications_desc">收到新通知时短暂关闭</string>
-    <string name="essentials_on_display_random_shapes_title">随机形状</string>
-    <string name="essentials_on_display_random_shapes_desc">使用随机的 Material You 形状</string>
-    <string name="essentials_on_display_album_art_title">专辑封面</string>
-    <string name="essentials_on_display_clock_title">时钟</string>
-    <string name="essentials_on_display_force_fill_while_charging_title">充电时始终使用</string>
-    <string name="essentials_on_display_force_fill_while_charging_desc">插入电源时强制使用 Fill 模式，无论当前选择何种模式</string>
     <string name="label_size">大小</string>
     <string name="feat_notification_glance_title">通知速览</string>
     <string name="feat_notification_glance_desc">有待处理通知时保持 AOD 开启</string>
@@ -278,7 +266,6 @@
     <string name="tile_dynamic_night_light">动态夜灯</string>
     <string name="tile_locked_security">锁定安全</string>
     <string name="tile_app_lock">应用锁</string>
-    <string name="tile_essentials_on_display">Komorebi 息屏显示</string>
     <string name="tile_mono_audio">单声道音频</string>
     <string name="tile_flashlight">闪光灯</string>
     <string name="flashlight_mode_sos">SOS</string>
@@ -721,7 +708,6 @@
     <string name="downloading_update_progress">正在下载更新（%1$d%%）</string>
     <string name="update_download_failed">下载失败</string>
     <string name="perm_accessibility_desc_remap">拦截硬件按键事件所需</string>
-    <string name="perm_accessibility_desc_essentials_on_display">在熄屏时拦截音量键事件以触发 Komorebi 息屏显示浮层所需。</string>
     <string name="perm_accessibility_desc_night_light">用于监控前台应用。</string>
     <string name="perm_write_secure_title">写入安全设置</string>
     <string name="perm_write_secure_desc_common">状态栏图标和锁定安全所需</string>
@@ -861,7 +847,6 @@
     <string name="action_what_is_this">这是什么？</string>
     <string name="update_available_title">有可用更新</string>
     <string name="about_desc_your_android">详细查看设备的硬件和软件规格。此信息来自 GSMArena 和系统属性，以全面概述你的 Android 设备。</string>
-    <string name="about_desc_essentials_on_display">Komorebi 息屏显示会在播放音乐且播放内容变化时，在锁屏上显示 Now Playing 浮层。\n\n如果你的设备不支持在 AOD 上叠加浮层，你可以选择在 Android 设置中添加的 Ambience 屏保作为充电时的替代方案。</string>
     <string name="about_desc_notification_lighting">通知灯光会在你收到通知时添加美丽的边缘灯光效果。\n\n你可以自定义动画样式、颜色和行为。即使熄屏（取决于 OEM）或显示在当前应用之上也能工作。从给定的控件中选择应用、通知优先级或触发行为。如果你的 OEM 不支持在 AOD 之上叠加浮层，请使用下方找到的 Ambient display 选项。</string>
     <string name="about_desc_screen_off_widget">轻点透明的可调整大小的小部件即可轻松关闭屏幕，不会在主屏幕上添加图标或任何杂乱内容。</string>
     <string name="about_desc_statusbar_icons">Take full control over your status bar.\n\nHide individual icons like WiFi, Bluetooth, or cellular data, hide all system or notification icons at once, or only hide system icons while the device is locked. Smart visibility can hide mobile data automatically when WiFi is connected or in certain modes.\n\nYou can also show seconds in the clock, change its position or hide it, show the battery percentage, hide the camera and microphone chips, or hide the entire status bar. Some advanced flags need Shizuku or Root.\n\nThese are AOSP controls, so your device OS might not respect all of them.</string>
@@ -960,7 +945,6 @@
     <string name="diy_category_apps">应用</string>
     <string name="diy_category_system">系统</string>
     <string name="diy_category_sound_media">声音与媒体</string>
-    <string name="diy_category_essentials">Komorebi 调整</string>
     <string name="diy_category_system_screen">系统与屏幕</string>
     <string name="diy_category_battery_power">电池与电源</string>
     <string name="diy_category_time_schedule">时间与计划</string>
@@ -998,7 +982,6 @@
     <string name="diy_action_like_current_song">点赞当前歌曲</string>
     <string name="diy_action_circle_to_search">圆圈搜索</string>
     <string name="diy_action_pin_app">固定前台应用</string>
-    <string name="diy_action_sometimes_essentials">有时很必要</string>
     <string name="diy_action_freeze_tag">按标签冻结</string>
     <string name="diy_action_open_app">打开应用</string>
     <string name="diy_action_hotspot_on">打开热点</string>

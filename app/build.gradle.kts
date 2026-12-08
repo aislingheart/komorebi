@@ -23,7 +23,7 @@ kotlin {
 }
 
 android {
-    namespace = "com.sameerasw.essentials"
+    namespace = "com.aislingheart.komorebi"
     compileSdk = 37
     compileSdkMinor = 1
 
@@ -91,8 +91,8 @@ android {
         applicationId = "com.aislingheart.komorebi"
         minSdk = 26
         targetSdk = 37
-        versionCode = 109
-        versionName = "0.12.7"
+        versionCode = 110
+        versionName = "0.13.0"
 
         val whatsNewCounter = 11
         buildConfigField("int", "WHATS_NEW_COUNTER", whatsNewCounter.toString())

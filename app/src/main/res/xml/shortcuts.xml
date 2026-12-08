@@ -9,7 +9,7 @@
         <intent
             android:action="android.intent.action.VIEW"
             android:data="komorebi://search"
-            android:targetClass="com.sameerasw.essentials.ui.activities.PixelSearchResultsActivity"
+            android:targetClass="com.aislingheart.komorebi.ui.activities.PixelSearchResultsActivity"
             android:targetPackage="com.aislingheart.komorebi" />
     </shortcut>
     <shortcut
@@ -21,7 +21,7 @@
         <intent
             android:action="android.intent.action.VIEW"
             android:data="komorebi://tool/QUICKLINKS"
-            android:targetClass="com.sameerasw.essentials.ui.activities.PixelSearchResultsActivity"
+            android:targetClass="com.aislingheart.komorebi.ui.activities.PixelSearchResultsActivity"
             android:targetPackage="com.aislingheart.komorebi" />
     </shortcut>
     <shortcut
@@ -33,7 +33,7 @@
         <intent
             android:action="android.intent.action.VIEW"
             android:data="komorebi://tool/SNIPPETS"
-            android:targetClass="com.sameerasw.essentials.ui.activities.PixelSearchResultsActivity"
+            android:targetClass="com.aislingheart.komorebi.ui.activities.PixelSearchResultsActivity"
             android:targetPackage="com.aislingheart.komorebi" />
     </shortcut>
     <shortcut
@@ -45,7 +45,7 @@
         <intent
             android:action="android.intent.action.VIEW"
             android:data="komorebi://tool/CLIPBOARD_HISTORY"
-            android:targetClass="com.sameerasw.essentials.ui.activities.PixelSearchResultsActivity"
+            android:targetClass="com.aislingheart.komorebi.ui.activities.PixelSearchResultsActivity"
             android:targetPackage="com.aislingheart.komorebi" />
     </shortcut>
     <shortcut
@@ -56,7 +56,7 @@
         android:shortcutShortLabel="@string/shortcut_settings_short">
         <intent
             android:action="android.intent.action.VIEW"
-            android:targetClass="com.sameerasw.essentials.ui.activities.PixelSearchbarSettingsActivity"
+            android:targetClass="com.aislingheart.komorebi.ui.activities.PixelSearchbarSettingsActivity"
             android:targetPackage="com.aislingheart.komorebi" />
     </shortcut>
     <shortcut
@@ -67,7 +67,7 @@
         android:shortcutShortLabel="@string/shortcut_extensions_short">
         <intent
             android:action="android.intent.action.VIEW"
-            android:targetClass="com.sameerasw.essentials.ui.activities.ExtensionsActivity"
+            android:targetClass="com.aislingheart.komorebi.ui.activities.ExtensionsActivity"
             android:targetPackage="com.aislingheart.komorebi" />
     </shortcut>
 </shortcuts>

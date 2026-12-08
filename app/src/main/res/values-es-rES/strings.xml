@@ -68,18 +68,6 @@
     <string name="like_song_settings_desc">Esta función requiere acceso a las notificaciones para detectar el contenido multimedia que se está reproduciendo actualmente y activar la acción de \"Me gusta\". Actívala a continuación.</string>
     <string name="like_song_toast_enabled">Mostrar mensaje emergente</string>
     <string name="like_song_aod_overlay_title">Mostrar superposición en AOD</string>
-    <string name="feat_essentials_on_display_title">Komorebi On Display</string>
-    <string name="feat_essentials_on_display_desc">Consultar de un vistazo la información y el contenido multimedia en AOD</string>
-    <string name="essentials_on_display_docked_mode_title">Modo acoplado</string>
-    <string name="essentials_on_display_docked_mode_desc">Mantener la superposición visible indefinidamente mientras se reproduce música en AOD</string>
-    <string name="essentials_on_display_respect_notifications_title">Respetar las nuevas notificaciones</string>
-    <string name="essentials_on_display_respect_notifications_desc">Desactivar temporalmente ante nuevas notificaciones</string>
-    <string name="essentials_on_display_random_shapes_title">Formas aleatorias</string>
-    <string name="essentials_on_display_random_shapes_desc">Usar varias formas de Material You para la carátula del álbum</string>
-    <string name="essentials_on_display_album_art_title">Carátula del álbum</string>
-    <string name="essentials_on_display_clock_title">Reloj</string>
-    <string name="essentials_on_display_force_fill_while_charging_title">Usar siempre mientras se carga</string>
-    <string name="essentials_on_display_force_fill_while_charging_desc">Forzar el modo Relleno cuando el dispositivo esté conectado, sin importar el modo seleccionado</string>
     <string name="label_size">Tamaño</string>
     <string name="feat_notification_glance_title">Vista rápida de notificaciones</string>
     <string name="feat_notification_glance_desc">Mantener AOD activado mientras las notificaciones estén pendientes</string>
@@ -646,7 +634,6 @@ Sin embargo, sí te permite reanudarla desde la lista de aplicaciones del lanzad
     <string name="downloading_update_progress">Descargando actualización (%1$d%%)</string>
     <string name="update_download_failed">Descarga fallida</string>
     <string name="perm_accessibility_desc_remap">Requerido para interceptar eventos de botones físicos</string>
-    <string name="perm_accessibility_desc_essentials_on_display">Requerido para interceptar los eventos de las teclas de volumen mientras la pantalla está apagada y activar la superposición de Komorebi On Display.</string>
     <string name="perm_accessibility_desc_night_light">Necesario para supervisar las aplicaciones en primer plano.</string>
     <string name="perm_write_secure_title">Escribir Ajustes seguros</string>
     <string name="perm_write_secure_desc_common">Requerido para los iconos de la barra de estado y la seguridad con la pantalla bloqueada</string>
@@ -777,7 +764,6 @@ Sin embargo, sí te permite reanudarla desde la lista de aplicaciones del lanzad
     <string name="action_what_is_this">¿Qué es esto?</string>
     <string name="update_available_title">Actualización disponible</string>
     <string name="about_desc_your_android">Echa un vistazo a las especificaciones de hardware y software de tu dispositivo con todo detalle. Esta información se obtiene de GSMArena y de las propiedades del sistema para ofrecerte una descripción general completa de tu dispositivo Android.</string>
-    <string name="about_desc_essentials_on_display">Komorebi On Display muestra una superposición de Now Playing en tu pantalla de bloqueo cuando hay música en reproducción y cambia el estado de la reproducción. \n\nSi tu dispositivo no admite superposiciones sobre el AOD, puedes usar el salvapantallas Ambience añadido en los ajustes de Android como alternativa mientras el dispositivo está cargando.</string>
     <string name="about_desc_notification_lighting">Iluminación de notificaciones añade un hermoso efecto de iluminación en los bordes cuando recibes notificaciones.\n\nPuedes personalizar el estilo de la animación, los colores y el comportamiento. Funciona incluso cuando la pantalla está apagada (dependiendo del OEM) o por encima de la aplicación que estés usando. Elige las aplicaciones, la prioridad de las notificaciones o el comportamiento que debería activar el efecto desde los controles disponibles. Si tu OEM no admite superposiciones sobre la pantalla AOD, usa la opción de Pantalla ambiente que se encuentra más abajo.</string>
     <string name="about_desc_screen_off_widget">Apaga la pantalla fácilmente con un toque en un widget transparente y redimensionable que no añade iconos ni desordena tu pantalla de inicio.</string>
     <string name="about_desc_statusbar_icons">Take full control over your status bar.\n\nHide individual icons like WiFi, Bluetooth, or cellular data, hide all system or notification icons at once, or only hide system icons while the device is locked. Smart visibility can hide mobile data automatically when WiFi is connected or in certain modes.\n\nYou can also show seconds in the clock, change its position or hide it, show the battery percentage, hide the camera and microphone chips, or hide the entire status bar. Some advanced flags need Shizuku or Root.\n\nThese are AOSP controls, so your device OS might not respect all of them.</string>

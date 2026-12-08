@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Automated Translation Fixer for Essentials
+Automated Translation Fixer for Komorebi
 Fixes all 67 known string formatting warnings across 74 translation files:
 1. Serbian (sr, sr-rSP): Cyrillic 'ф' in format specifiers -> Latin 'f'
 2. Catalan (ca, ca-rES) & Portuguese (pt, pt-rBR): Comma in format specifier '%1,1f' -> '%1$.1f'

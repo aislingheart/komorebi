@@ -64,18 +64,6 @@
     <string name="like_song_settings_desc">Tính năng này yêu cầu quyền truy cập thông báo để phát hiện phương tiện hiện đang phát và kích hoạt hành động tương tự. Vui lòng kích hoạt nó bên dưới.</string>
     <string name="like_song_toast_enabled">Hiển thị tin nhắn bánh mì nướng</string>
     <string name="like_song_aod_overlay_title">Hiển thị lớp phủ trên AOD</string>
-    <string name="feat_essentials_on_display_title">Komorebi On Display</string>
-    <string name="feat_essentials_on_display_desc">Xem qua các phương tiện truyền thông và thông tin về AOD</string>
-    <string name="essentials_on_display_docked_mode_title">Chế độ đế</string>
-    <string name="essentials_on_display_docked_mode_desc">Giữ cho lớp phủ luôn hiển thị trong khi nhạc đang phát trên chế độ AOD</string>
-    <string name="essentials_on_display_respect_notifications_title">Tôn trọng các thông báo mới</string>
-    <string name="essentials_on_display_respect_notifications_desc">Tạm thời tắt thông báo mới</string>
-    <string name="essentials_on_display_random_shapes_title">Hình dạng ngẫu nhiên</string>
-    <string name="essentials_on_display_random_shapes_desc">Sử dụng nhiều hình dạng khác nhau từ Material 3 cho ảnh bìa album</string>
-    <string name="essentials_on_display_album_art_title">Album art</string>
-    <string name="essentials_on_display_clock_title">Clock</string>
-    <string name="essentials_on_display_force_fill_while_charging_title">Luôn luôn sử dụng khi đang sạc</string>
-    <string name="essentials_on_display_force_fill_while_charging_desc">Chế độ Force Fill sẽ được kích hoạt khi thiết bị được cắm điện, bất kể chế độ nào đã chọn</string>
     <string name="label_size">Kích cỡ</string>
     <string name="feat_notification_glance_title">Thông báo lướt qua</string>
     <string name="feat_notification_glance_desc">Luôn bật AOD trong khi thông báo đang chờ xử lý</string>
@@ -592,7 +580,6 @@
     <string name="perm_default_browser_title">Trình duyệt mặc định</string>
     <string name="perm_default_browser_desc">Cần thiết để xử lý các liên kết hiệu quả</string>
     <string name="perm_accessibility_desc_remap">Cần thiết để chặn các sự kiện nút phần cứng</string>
-    <string name="perm_accessibility_desc_essentials_on_display">Required to intercept volume key events while the screen is off to trigger the Komorebi On Display overlay.</string>
     <string name="perm_accessibility_desc_night_light">Cần thiết để giám sát các ứng dụng nền trước.</string>
     <string name="perm_write_secure_title">Viết cài đặt bảo mật</string>
     <string name="perm_write_secure_desc_common">Cần thiết cho các biểu tượng Thanh trạng thái và Bảo mật khóa màn hình</string>
@@ -717,9 +704,6 @@
     <string name="action_what_is_this">Đây là cái gì?</string>
     <string name="update_available_title">Cập nhật có sẵn</string>
     <string name="about_desc_your_android">Glance at your device\'s hardware and software specifications in detail. This information is fetched from GSMArena and system properties to provide a comprehensive overview of your Android device.</string>
-    <string name="about_desc_essentials_on_display">Tính năng \"Komorebi On Display\" hiển thị lớp phủ thông tin bài hát đang phát trên màn hình khóa mỗi khi nhạc đang chạy hoặc có thay đổi về trạng thái phát nhạc.
-
-Nếu thiết bị của bạn không hỗ trợ hiển thị lớp phủ đè lên màn hình AOD (Always On Display), bạn có thể chọn sử dụng trình bảo vệ màn hình \"Ambience\" (có trong phần cài đặt Android) làm giải pháp thay thế khi đang sạc pin.</string>
     <string name="about_desc_notification_lighting">Ánh sáng thông báo thêm hiệu ứng ánh sáng cạnh đẹp mắt khi bạn nhận được thông báo.\n\nBạn có thể tùy chỉnh kiểu hoạt ảnh, màu sắc và hành vi. Nó hoạt động ngay cả khi màn hình tắt (phụ thuộc OEM) hoặc ở trên ứng dụng hiện tại của bạn. Chọn ứng dụng, mức độ ưu tiên của thông báo hoặc hành vi nào sẽ được kích hoạt từ các điều khiển nhất định. Nếu OEM của bạn không hỗ trợ lớp phủ trên AOD, hãy kiện tùy chọn Hiển thị xung quanh được tìm thấy bên dưới.</string>
     <string name="about_desc_screen_off_widget">Dễ dàng tắt màn hình bằng một cú chạm vào tiện ích trong suốt có thể thay đổi kích thước, không thêm biểu tượng hoặc bất kỳ sự lộn xộn nào vào màn hình chính của bạn.</string>
     <string name="about_desc_statusbar_icons">Toàn quyền kiểm soát thanh trạng thái của bạn.
@@ -1797,7 +1781,6 @@ Cần có quyền quản trị thiết bị nếu sử dụng chế độ khóa.
     <string name="diy_action_media_previous">Chuyển bài hát về trước</string>
     <string name="diy_action_like_current_song">Yêu thích bài hát</string>
     <string name="diy_action_open_now_playing_app">Mở ứng dụng now playing</string>
-    <string name="diy_action_sometimes_essentials">Thỉnh thoảng Essential</string>
     <string name="island_camera_position_title">Vị trí camera</string>
     <string name="island_camera_position_left">Trái</string>
     <string name="island_camera_position_center">Giữa</string>
@@ -1987,7 +1970,7 @@ Cần có quyền truy cập trợ năng để hiển thị lớp phủ và cầ
     <string name="island_max_items_title">Số lượng tối đa để xem</string>
     <string name="diy_action_notification_lighting">Kích hoạt đèn thông báo</string>
     <string name="diy_action_overlay_control">Lớp phủ</string>
-    <string name="essential_search_label">Tìm kiếm Komorebi</string>
+    <string name="komorebi_search_label">Tìm kiếm Komorebi</string>
     <string name="island_landscape_top_spacing_title">Khoảng cách phía trên ở chế độ ngang</string>
     <string name="island_bond_edge_title">Liên kết với tai thỏ khi không hoạt động</string>
     <string name="feat_widget_stack_title">Chồng tiện ích</string>

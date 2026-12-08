@@ -1,1 +1,1 @@
-Essential tools, mods, and workarounds for Pixels and other Android devices.
+A fast, extensible command palette, universal launcher, and Raycast/Vicinae extension runtime for Android.

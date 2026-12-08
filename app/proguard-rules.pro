@@ -24,22 +24,15 @@
 
 # Kotlin Reflect
 -keep class kotlin.reflect.** { *; }
--keep class com.sameerasw.essentials.domain.model.** { *; }
--keep class com.sameerasw.essentials.domain.diy.** { *; }
+-keep class com.aislingheart.komorebi.domain.model.** { *; }
 
 # Prevent over-minification of settings and registry classes
--keep class com.sameerasw.essentials.data.repository.** { *; }
--keep class com.sameerasw.essentials.domain.registry.** { *; }
-
-# Keep IME related models and suggestion logic
--keep class com.sameerasw.essentials.ime.** { *; }
--keep class com.sameerasw.essentials.ui.ime.** { *; }
--keepclassmembers class com.sameerasw.essentials.ime.** { *; }
--keepclassmembers class com.sameerasw.essentials.ui.ime.** { *; }
+-keep class com.aislingheart.komorebi.data.repository.** { *; }
+-keep class com.aislingheart.komorebi.domain.registry.** { *; }
 
 # Data models for Gson
--keep class com.sameerasw.essentials.data.model.** { *; }
--keepclassmembers class com.sameerasw.essentials.data.model.** { *; }
+-keep class com.aislingheart.komorebi.data.model.** { *; }
+-keepclassmembers class com.aislingheart.komorebi.data.model.** { *; }
 
 # Keep ViewModel constructors for reflection-based instantiation
 -keepclassmembers class * extends androidx.lifecycle.ViewModel {
@@ -56,29 +49,27 @@
 -keep class org.slf4j.** { *; }
 
 # Keep R.string class and fields for runtime translation key reflection lookup
--keep class com.sameerasw.essentials.R$string { *; }
--keepclassmembers class com.sameerasw.essentials.R$string {
+-keep class com.aislingheart.komorebi.R$string { *; }
+-keepclassmembers class com.aislingheart.komorebi.R$string {
     public static <fields>;
 }
--keep class com.sameerasw.essentials.domain.genai.** { *; }
--keep class com.sameerasw.essentials.appfunctions.** { *; }
 -keep class androidx.appfunctions.** { *; }
 
 # Komorebi Raycast / Vicinae runtime & store DTOs (Gson + QuickJS JNI)
--keep class com.sameerasw.essentials.raycast.** { *; }
--keepclassmembers class com.sameerasw.essentials.raycast.** { *; }
--keep class com.sameerasw.essentials.launcher.** { *; }
--keepclassmembers class com.sameerasw.essentials.launcher.** { *; }
+-keep class com.aislingheart.komorebi.raycast.** { *; }
+-keepclassmembers class com.aislingheart.komorebi.raycast.** { *; }
+-keep class com.aislingheart.komorebi.launcher.** { *; }
+-keepclassmembers class com.aislingheart.komorebi.launcher.** { *; }
 -keep class com.dokar.quickjs.** { *; }
 -keepclassmembers class com.dokar.quickjs.** { *; }
 
 # Semantic photo search & Room models
--keep class com.sameerasw.essentials.search.** { *; }
--keepclassmembers class com.sameerasw.essentials.search.** { *; }
+-keep class com.aislingheart.komorebi.search.** { *; }
+-keepclassmembers class com.aislingheart.komorebi.search.** { *; }
 
 # Assistant repositories & Gson-serialized data models (memories, routines, tasks, tool specs)
--keep class com.sameerasw.essentials.assistant.** { *; }
--keepclassmembers class com.sameerasw.essentials.assistant.** { *; }
+-keep class com.aislingheart.komorebi.assistant.** { *; }
+-keepclassmembers class com.aislingheart.komorebi.assistant.** { *; }
 
 # Optional compression/optional runtime codecs referenced by commons-compress / quickjs / litert / mlkit
 -dontwarn org.tukaani.xz.**

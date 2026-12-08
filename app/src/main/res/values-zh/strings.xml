@@ -64,17 +64,6 @@
     <string name="like_song_settings_desc">本功能需要通知权限以检测当前正在播放的媒体和点按喜欢按钮。请在下方启用。</string>
     <string name="like_song_toast_enabled">显示Toast消息</string>
     <string name="like_song_aod_overlay_title">在屏幕常亮AOD上显示叠加层</string>
-    <string name="feat_essentials_on_display_title">Komorebi On Display</string>
-    <string name="feat_essentials_on_display_desc">在 AOD 上快速查看媒体和信息</string>
-    <string name="essentials_on_display_docked_mode_title">停靠模式</string>
-    <string name="essentials_on_display_docked_mode_desc">在 AOD 界面播放音乐时，保持浮层持续显示。</string>
-    <string name="essentials_on_display_respect_notifications_title">接收新通知</string>
-    <string name="essentials_on_display_respect_notifications_desc">短暂禁用以接收新通知</string>
-    <string name="essentials_on_display_random_shapes_title">随机形状</string>
-    <string name="essentials_on_display_random_shapes_desc">使用各种 Material 3 形状作为专辑封面</string>
-    <string name="essentials_on_display_clock_title">Clock</string>
-    <string name="essentials_on_display_force_fill_while_charging_title">Always use while charging</string>
-    <string name="essentials_on_display_force_fill_while_charging_desc">Force Fill mode when the device is plugged in regardless of the selected mode</string>
     <string name="label_size">Size</string>
     <string name="feat_notification_glance_title">通知一览</string>
     <string name="feat_notification_glance_desc">当通知处于等待时，保持屏幕常亮</string>
@@ -589,7 +578,6 @@
     <string name="perm_default_browser_title">默认浏览器</string>
     <string name="perm_default_browser_desc">需要高效处理链接</string>
     <string name="perm_accessibility_desc_remap">需要拦截硬件按钮事件</string>
-    <string name="perm_accessibility_desc_essentials_on_display">Required to intercept volume key events while the screen is off to trigger the Komorebi On Display overlay.</string>
     <string name="perm_accessibility_desc_night_light">需要监控前台应用。</string>
     <string name="perm_write_secure_title">写入安全设置</string>
     <string name="perm_write_secure_desc_common">状态栏图标和锁屏安全所需</string>
@@ -713,7 +701,6 @@
     <string name="action_what_is_this">这是什么？</string>
     <string name="update_available_title">有可用更新</string>
     <string name="about_desc_your_android">快速查看您设备的硬件和软件详细规格。这些信息从GSMArena和系统属性获取，以提供您Android设备的全面概述。</string>
-    <string name="about_desc_essentials_on_display">当音乐播放和播放切换时，“Komorebi On Display”会在锁定屏幕上显示“正在播放”叠加层。\n\n如果您的设备不支持在 AOD 上显示叠加层，您可以在充电时选择使用 Android 设置中添加的“氛围”屏幕保护程序作为替代方案。</string>
     <string name="about_desc_notification_lighting">通知光效在您收到通知时添加漂亮的边缘光效。\n\n您可以自定义动画样式、颜色和行为。它甚至在屏幕关闭时（取决于OEM）或在当前应用之上工作。从给定的控件中选择应用、通知优先级或触发行为。如果您的OEM不支持在AOD上显示叠加层，请使用下方找到的环境显示选项。</string>
     <string name="about_desc_screen_off_widget">通过点击一个透明的、可调整大小的小组件轻松关闭屏幕，该小组件不会在主屏幕上添加图标或任何杂乱。</string>
     <string name="about_desc_statusbar_icons">完全控制您的状态栏图标。\n\n隐藏特定图标如WiFi、蓝牙或蜂窝数据，保持状态栏整洁。您还可以使用一些智能控制自定义时钟格式和电池指示器。这些是可用的AOSP控件列表，因此您的设备操作系统可能不会尊重所有控件。</string>

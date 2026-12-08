@@ -64,18 +64,6 @@
     <string name="like_song_settings_desc">Ця функція потребує доступу до сповіщень, щоб виявити медіафайли, які зараз відтворюються, і активувати дію «подобається». Увімкніть його нижче.</string>
     <string name="like_song_toast_enabled">Показати тостове повідомлення</string>
     <string name="like_song_aod_overlay_title">Показати накладання на AOD</string>
-    <string name="feat_essentials_on_display_title">Komorebi On Display</string>
-    <string name="feat_essentials_on_display_desc">Glance at media and info on AOD</string>
-    <string name="essentials_on_display_docked_mode_title">Docked mode</string>
-    <string name="essentials_on_display_docked_mode_desc">Keep the overlay visible indefinitely while music is playing on AOD</string>
-    <string name="essentials_on_display_respect_notifications_title">Respect new notifications</string>
-    <string name="essentials_on_display_respect_notifications_desc">Briefly disable for new notifications</string>
-    <string name="essentials_on_display_random_shapes_title">Random shapes</string>
-    <string name="essentials_on_display_random_shapes_desc">Use various Material 3 shapes for the album art</string>
-    <string name="essentials_on_display_album_art_title">Album art</string>
-    <string name="essentials_on_display_clock_title">Clock</string>
-    <string name="essentials_on_display_force_fill_while_charging_title">Always use while charging</string>
-    <string name="essentials_on_display_force_fill_while_charging_desc">Force Fill mode when the device is plugged in regardless of the selected mode</string>
     <string name="label_size">Size</string>
     <string name="feat_notification_glance_title">Погляд сповіщень</string>
     <string name="feat_notification_glance_desc">Увімкніть AOD, поки сповіщення очікують на розгляд</string>
@@ -592,7 +580,6 @@
     <string name="perm_default_browser_title">Браузер за умовчанням</string>
     <string name="perm_default_browser_desc">Необхідний для ефективної обробки посилань</string>
     <string name="perm_accessibility_desc_remap">Необхідний для перехоплення подій апаратних кнопок</string>
-    <string name="perm_accessibility_desc_essentials_on_display">Required to intercept volume key events while the screen is off to trigger the Komorebi On Display overlay.</string>
     <string name="perm_accessibility_desc_night_light">Необхідний для моніторингу активних програм.</string>
     <string name="perm_write_secure_title">Напишіть налаштування безпеки</string>
     <string name="perm_write_secure_desc_common">Необхідно для піктограм на панелі стану та безпеки блокування екрана</string>
@@ -717,7 +704,6 @@
     <string name="action_what_is_this">Що це?</string>
     <string name="update_available_title">Оновлення доступне</string>
     <string name="about_desc_your_android">Glance at your device\'s hardware and software specifications in detail. This information is fetched from GSMArena and system properties to provide a comprehensive overview of your Android device.</string>
-    <string name="about_desc_essentials_on_display">Komorebi On Display shows a Now Playing overlay on your lock screen when music is playing and playback changes. \n\nIf your device does not support overlays over AOD, you can opt for the Ambience screensaver added in your Android settings as an alternative while charging.</string>
     <string name="about_desc_notification_lighting">Підсвічування сповіщень додає гарний ефект підсвічування країв, коли ви отримуєте сповіщення.\n\nВи можете налаштувати стиль анімації, кольори та поведінку. Він працює, навіть коли екран вимкнено (залежно від OEM) або поверх вашої поточної програми. Виберіть додатки, пріоритет сповіщень або те, яку поведінку вони мають запускати з наданих елементів керування. Якщо ваш OEM не підтримує накладання вище AOD, подайте позов на опцію Ambient display, яку можна знайти нижче.</string>
     <string name="about_desc_screen_off_widget">Легко вимкніть екран, торкнувшись прозорого віджета зі змінним розміром, який не додає піктограм чи будь-якого безладу на ваш головний екран.</string>
     <string name="about_desc_statusbar_icons">Take full control over your status bar.\n\nHide individual icons like WiFi, Bluetooth, or cellular data, hide all system or notification icons at once, or only hide system icons while the device is locked. Smart visibility can hide mobile data automatically when WiFi is connected or in certain modes.\n\nYou can also show seconds in the clock, change its position or hide it, show the battery percentage, hide the camera and microphone chips, or hide the entire status bar. Some advanced flags need Shizuku or Root.\n\nThese are AOSP controls, so your device OS might not respect all of them.</string>

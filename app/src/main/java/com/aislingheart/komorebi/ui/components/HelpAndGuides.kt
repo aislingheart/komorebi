@@ -1,0 +1,282 @@
+/*
+ * Copyright (c) 2026 sameerasw.com
+ * License: MIT License
+ *
+ * Feature Module: UI Module
+ * File: HelpAndGuides.kt
+ * Description: UI layout element for HelpAndGuides.kt.
+ */
+
+package com.aislingheart.komorebi.ui.components
+
+import android.content.Intent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.core.net.toUri
+import com.aislingheart.komorebi.R
+import com.aislingheart.komorebi.translation.TranslatableText
+import com.aislingheart.komorebi.ui.core.containers.RoundedCardContainer
+
+data class InstructionStep(
+    val instruction: String,
+    val imageRes: Int,
+)
+
+data class InstructionSection(
+    val title: String,
+    val iconRes: Int,
+    val description: String? = null,
+    val steps: List<InstructionStep> = emptyList(),
+    val links: List<Pair<String, String>> = emptyList(), // Pair(label, url)
+)
+
+@Composable
+fun HelpAndGuidesContent() {
+    val sections =
+        listOf(
+            InstructionSection(
+                title = stringResource(R.string.instruction_section_perms_title),
+                iconRes = R.drawable.rounded_security_24,
+                steps =
+                    listOf(
+                        InstructionStep(
+                            instruction = stringResource(R.string.instruction_step_perms_1),
+                            imageRes = R.drawable.accessibility_1,
+                        ),
+                        InstructionStep(
+                            instruction = stringResource(R.string.instruction_step_perms_2),
+                            imageRes = R.drawable.accessibility_2,
+                        ),
+                        InstructionStep(
+                            instruction = stringResource(R.string.instruction_step_perms_3),
+                            imageRes = R.drawable.accessibility_3,
+                        ),
+                    ),
+            ),
+            InstructionSection(
+                title = stringResource(R.string.instruction_section_shizuku_title),
+                iconRes = R.drawable.rounded_adb_24,
+                description = stringResource(R.string.instruction_section_shizuku_desc),
+                links =
+                    listOf(
+                        stringResource(R.string.perm_shizuku_title) to "https://github.com/rushiranpise/Shizuku-Next",
+                        stringResource(R.string.perm_porter_title) to "https://github.com/d4rken-org/porter",
+                    ),
+            ),
+            InstructionSection(
+                title = stringResource(R.string.instruction_section_backup_title),
+                iconRes = R.drawable.rounded_save_24,
+                description = stringResource(R.string.instruction_section_backup_desc),
+            ),
+            InstructionSection(
+                title = stringResource(R.string.instruction_section_about_title),
+                iconRes = R.drawable.ic_stat_name,
+                description = stringResource(R.string.instruction_section_about_desc),
+            ),
+        )
+
+    RoundedCardContainer {
+        sections.forEach { section ->
+            ExpandableGuideSection(section)
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun ExpandableGuideSection(section: InstructionSection) {
+    var expanded by remember { mutableStateOf(false) }
+    val rotation by animateFloatAsState(
+        targetValue = if (expanded) 180f else 0f,
+        label = "arrow_rotation",
+    )
+    val context = LocalContext.current
+
+    Card(
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(4.dp))
+                .clickable { expanded = !expanded },
+        shape = RoundedCornerShape(4.dp),
+        colors =
+            CardDefaults.cardColors(
+                containerColor = if (expanded) MaterialTheme.colorScheme.surfaceBright else MaterialTheme.colorScheme.surfaceContainerLow,
+            ),
+    ) {
+        Column(modifier = Modifier.padding(16.dp)) {
+            // Header
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Surface(
+                    color = MaterialTheme.colorScheme.primaryContainer,
+                    shape = RoundedCornerShape(8.dp),
+                    modifier = Modifier.size(40.dp),
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            painter = painterResource(id = section.iconRes),
+                            contentDescription = null,
+                            tint = if (expanded) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.background,
+                            modifier = Modifier.size(24.dp),
+                        )
+                    }
+                }
+
+                TranslatableText(
+                    text = section.title,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.weight(1f),
+                )
+
+                Icon(
+                    painter = painterResource(id = R.drawable.rounded_keyboard_arrow_down_24),
+                    contentDescription =
+                        if (expanded) {
+                            stringResource(R.string.action_collapse)
+                        } else {
+                            stringResource(
+                                R.string.action_expand,
+                            )
+                        },
+                    modifier = Modifier.rotate(rotation),
+                )
+            }
+
+            // Content
+            AnimatedVisibility(visible = expanded) {
+                Column(
+                    modifier =
+                        Modifier
+                            .padding(top = 24.dp)
+                            .fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(24.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    if (section.description != null) {
+                        TranslatableText(
+                            text = section.description,
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.fillMaxWidth(fraction = 0.95f),
+                        )
+                    }
+
+                    if (section.steps.isNotEmpty()) {
+                        Column(
+                            verticalArrangement = Arrangement.spacedBy(32.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                        ) {
+                            section.steps.forEachIndexed { index, step ->
+                                InstructionStepItem(
+                                    stepNumber = index + 1,
+                                    instruction = step.instruction,
+                                    imageRes = step.imageRes,
+                                )
+                            }
+                        }
+                    }
+
+                    if (section.links.isNotEmpty()) {
+                        FlowRow(
+                            modifier = Modifier.fillMaxWidth(fraction = 0.95f),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            section.links.forEach { (label, url) ->
+                                OutlinedButton(
+                                    onClick = {
+                                        val intent = Intent(Intent.ACTION_VIEW, url.toUri())
+                                        context.startActivity(intent)
+                                    },
+                                    shape = RoundedCornerShape(12.dp),
+                                ) {
+                                    Icon(
+                                        painter = painterResource(id = R.drawable.brand_github),
+                                        contentDescription = null,
+                                        modifier = Modifier.size(18.dp),
+                                    )
+                                    Spacer(modifier = Modifier.width(8.dp))
+                                    TranslatableText(text = label)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun InstructionStepItem(
+    stepNumber: Int,
+    instruction: String,
+    imageRes: Int,
+) {
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        TranslatableText(
+            text = instruction,
+            style = MaterialTheme.typography.bodyLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.fillMaxWidth(),
+        )
+
+        Image(
+            painter = painterResource(id = imageRes),
+            contentDescription =
+                stringResource(
+                    R.string.instruction_step_image_description,
+                    stepNumber,
+                ),
+            modifier =
+                Modifier
+                    .fillMaxWidth(fraction = 0.95f)
+                    .clip(RoundedCornerShape(12.dp)),
+            contentScale = ContentScale.FillWidth,
+        )
+    }
+}

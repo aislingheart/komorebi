@@ -64,18 +64,6 @@
     <string name="like_song_settings_desc">Aquesta funció requereix accés a notificacions per detectar els mitjans que es reprodueixen actualment i activar l\'acció semblant. Si us plau, activeu-lo a continuació.</string>
     <string name="like_song_toast_enabled">Mostra el missatge de brindis</string>
     <string name="like_song_aod_overlay_title">Mostra la superposició a l\'AOD</string>
-    <string name="feat_essentials_on_display_title">Komorebi On Display</string>
-    <string name="feat_essentials_on_display_desc">Veure ràpidament els continguts multimèdia i la informació a la pantalla sempre activa</string>
-    <string name="essentials_on_display_docked_mode_title">Mode de base</string>
-    <string name="essentials_on_display_docked_mode_desc">Mantenir la superposició visible indefinidament durant la reproducció de música a la pantalla sempre activa</string>
-    <string name="essentials_on_display_respect_notifications_title">Respectar noves notificacions</string>
-    <string name="essentials_on_display_respect_notifications_desc">Desactivar breument per a noves notificacions </string>
-    <string name="essentials_on_display_random_shapes_title">Formes aleatòries </string>
-    <string name="essentials_on_display_random_shapes_desc">Utilitzar diverses formes Material 3 per a l\'art del àlbum</string>
-    <string name="essentials_on_display_album_art_title">Album art</string>
-    <string name="essentials_on_display_clock_title">Clock</string>
-    <string name="essentials_on_display_force_fill_while_charging_title">Utilitzar sempre mentres es carrega </string>
-    <string name="essentials_on_display_force_fill_while_charging_desc">Force Fill mode when the device is plugged in regardless of the selected mode</string>
     <string name="label_size">Mida</string>
     <string name="feat_notification_glance_title">Vista de notificació</string>
     <string name="feat_notification_glance_desc">Manteniu l\'AOD activat mentre les notificacions estiguin pendents</string>
@@ -592,7 +580,6 @@
     <string name="perm_default_browser_title">Navegador predeterminat</string>
     <string name="perm_default_browser_desc">Necessari per gestionar els enllaços de manera eficient</string>
     <string name="perm_accessibility_desc_remap">Necessari per interceptar esdeveniments de botons de maquinari</string>
-    <string name="perm_accessibility_desc_essentials_on_display">Required to intercept volume key events while the screen is off to trigger the Komorebi On Display overlay.</string>
     <string name="perm_accessibility_desc_night_light">Necessàries per supervisar les aplicacions en primer pla.</string>
     <string name="perm_write_secure_title">Escriu la configuració segura</string>
     <string name="perm_write_secure_desc_common">Necessari per a les icones de la barra d\'estat i la seguretat de pantalla bloquejada</string>
@@ -717,7 +704,6 @@
     <string name="action_what_is_this">Què és això?</string>
     <string name="update_available_title">Actualització disponible</string>
     <string name="about_desc_your_android">Glance at your device\'s hardware and software specifications in detail. This information is fetched from GSMArena and system properties to provide a comprehensive overview of your Android device.</string>
-    <string name="about_desc_essentials_on_display">Komorebi On Display shows a Now Playing overlay on your lock screen when music is playing and playback changes. \n\nIf your device does not support overlays over AOD, you can opt for the Ambience screensaver added in your Android settings as an alternative while charging.</string>
     <string name="about_desc_notification_lighting">La il·luminació de notificació afegeix un bell efecte d\'il·luminació de vora quan rebeu notificacions.\n\nPodeu personalitzar l\'estil, els colors i el comportament de l\'animació. Funciona fins i tot quan la pantalla està apagada (depenent de l\'OEM) o a sobre de l\'aplicació actual. Trieu aplicacions, prioritat de notificació o quin comportament s\'hauria d\'activar des dels controls donats. Si el vostre OEM no admet superposicions per sobre de l\'AOD, demaneu l\'opció de visualització ambiental que trobareu a continuació.</string>
     <string name="about_desc_screen_off_widget">Apagueu la pantalla fàcilment amb un toc en un giny transparent redimensionable que no afegeix icones ni cap desordre a la vostra pantalla d\'inici.</string>
     <string name="about_desc_statusbar_icons">Take full control over your status bar.\n\nHide individual icons like WiFi, Bluetooth, or cellular data, hide all system or notification icons at once, or only hide system icons while the device is locked. Smart visibility can hide mobile data automatically when WiFi is connected or in certain modes.\n\nYou can also show seconds in the clock, change its position or hide it, show the battery percentage, hide the camera and microphone chips, or hide the entire status bar. Some advanced flags need Shizuku or Root.\n\nThese are AOSP controls, so your device OS might not respect all of them.</string>

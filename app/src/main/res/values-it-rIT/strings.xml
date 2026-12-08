@@ -68,18 +68,6 @@
     <string name="like_song_settings_desc">Questa funzione richiede l\'accesso alle notifiche per rilevare il media in riproduzione e attivare l\'azione \'Mi piace\'. Abilitalo qui sotto.</string>
     <string name="like_song_toast_enabled">Mostra messaggio toast</string>
     <string name="like_song_aod_overlay_title">Mostra sovrimpressione su Display sempre attivo</string>
-    <string name="feat_essentials_on_display_title">Komorebi On Display</string>
-    <string name="feat_essentials_on_display_desc">Dai un\'occhiata ai media e alle info su Display sempre attivo</string>
-    <string name="essentials_on_display_docked_mode_title">Modalità dock</string>
-    <string name="essentials_on_display_docked_mode_desc">Nessun timeout</string>
-    <string name="essentials_on_display_respect_notifications_title">Rispetta le nuove notifiche</string>
-    <string name="essentials_on_display_respect_notifications_desc">Disattiva temporaneamente all\'arrivo di nuove notifiche</string>
-    <string name="essentials_on_display_random_shapes_title">Forme casuali</string>
-    <string name="essentials_on_display_random_shapes_desc">Usa forme casuali Material You</string>
-    <string name="essentials_on_display_album_art_title">Copertina album</string>
-    <string name="essentials_on_display_clock_title">Orologio</string>
-    <string name="essentials_on_display_force_fill_while_charging_title">Usa sempre durante la ricarica</string>
-    <string name="essentials_on_display_force_fill_while_charging_desc">Forza la modalità riempimento quando il dispositivo è collegato, indipendentemente dalla modalità selezionata</string>
     <string name="label_size">Dimensione</string>
     <string name="feat_notification_glance_title">Anteprima notifiche</string>
     <string name="feat_notification_glance_desc">Mantieni il Display sempre attivo abilitato in presenza di notifiche in sospeso</string>
@@ -645,7 +633,6 @@
     <string name="downloading_update_progress">Download dell\'aggiornamento (%1$d%%)</string>
     <string name="update_download_failed">Download fallito</string>
     <string name="perm_accessibility_desc_remap">Richiesto per intercettare gli eventi dei pulsanti fisici</string>
-    <string name="perm_accessibility_desc_essentials_on_display">Richiesto per intercettare la pressione dei tasti del volume a schermo spento per attivare la schermata in sovrimpressione di Komorebi On Display.</string>
     <string name="perm_accessibility_desc_night_light">Necessario per monitorare le applicazioni in primo piano.</string>
     <string name="perm_write_secure_title">Scrittura impostazioni protette</string>
     <string name="perm_write_secure_desc_common">Richiesto per le icone della barra di stato e per sicurezza a schermo bloccato</string>
@@ -776,7 +763,6 @@
     <string name="action_what_is_this">Cos\'è questo?</string>
     <string name="update_available_title">Aggiornamento disponibile</string>
     <string name="about_desc_your_android">Dai un\'occhiata alle specifiche hardware e software del tuo dispositivo. Le informazioni provengono da GSMArena e dalle proprietà del sistema per garantirti una giusta panoramica del tuo dispositivo.</string>
-    <string name="about_desc_essentials_on_display">Komorebi su Display mostra un elemento in sovrimpressione In riproduzione sulla schermata di blocco quando c\'è della musica in riproduzione e cambia il brano.\n\nSe il tuo dispositivo non supporta gli elementi in sovrimpressione sul Display sempre attivo, puoi scegliere come alternativa il salvaschermo, aggiunto nelle impostazioni di Android, durante la ricarica.</string>
     <string name="about_desc_notification_lighting">Illuminazione di notifica aggiunge uno splendido effetto di luce lungo i bordi quando ricevi delle notifiche.\n\nPuoi personalizzare lo stile dell\'animazione, i colori e il comportamento. Funziona sia a schermo spento (a seconda del produttore) sia sopra l\'applicazione corrente. Scegli le app, la priorità delle notifiche o il tipo di comportamento da attivare tramite i controlli dedicati. Se il produttore del tuo dispositivo non supporta gli elementi in sovrimpressione sul Display sempre attivo, usa l\'opzione Display ambient disponibile qui sotto.</string>
     <string name="about_desc_screen_off_widget">Spegni facilmente lo schermo con un tocco su un widget ridimensionabile trasparente che non aggiunge icone o elementi inutili alla schermata iniziale.</string>
     <string name="about_desc_statusbar_icons">Take full control over your status bar.\n\nHide individual icons like WiFi, Bluetooth, or cellular data, hide all system or notification icons at once, or only hide system icons while the device is locked. Smart visibility can hide mobile data automatically when WiFi is connected or in certain modes.\n\nYou can also show seconds in the clock, change its position or hide it, show the battery percentage, hide the camera and microphone chips, or hide the entire status bar. Some advanced flags need Shizuku or Root.\n\nThese are AOSP controls, so your device OS might not respect all of them.</string>

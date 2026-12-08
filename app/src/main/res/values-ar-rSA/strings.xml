@@ -68,18 +68,6 @@
     <string name="like_song_settings_desc">تتطلب هذه الميزة الوصول إلى الإشعارات لاكتشاف الوسائط التي يتم تشغيلها حاليًا وتشغيل الإجراء المماثل. يرجى تمكينه أدناه.</string>
     <string name="like_song_toast_enabled">عرض رسالة تنبيه</string>
     <string name="like_song_aod_overlay_title">إظهار التراكب على AOD</string>
-    <string name="feat_essentials_on_display_title">Komorebi On Display</string>
-    <string name="feat_essentials_on_display_desc">ألقِ نظرة سريعة على الوسائط والمعلومات المتعلقة بـ AOD </string>
-    <string name="essentials_on_display_docked_mode_title">وضع الإرساء</string>
-    <string name="essentials_on_display_docked_mode_desc">Keep the overlay visible indefinitely while music is playing on AOD</string>
-    <string name="essentials_on_display_respect_notifications_title">احترم الإشعارات الجديدة</string>
-    <string name="essentials_on_display_respect_notifications_desc">قم بتعطيل الإشعارات الجديدة مؤقتًا</string>
-    <string name="essentials_on_display_random_shapes_title">أشكال عشوائية</string>
-    <string name="essentials_on_display_random_shapes_desc">Use various Material 3 shapes for the album art</string>
-    <string name="essentials_on_display_album_art_title">غلاف الألبوم</string>
-    <string name="essentials_on_display_clock_title">الساعة</string>
-    <string name="essentials_on_display_force_fill_while_charging_title">استخدمه دائمًا أثناء الشحن</string>
-    <string name="essentials_on_display_force_fill_while_charging_desc">وضع التعبئة القسرية عند توصيل الجهاز بغض النظر عن الوضع المحدد</string>
     <string name="label_size">الحجم</string>
     <string name="feat_notification_glance_title">لمحة الإشعارات </string>
     <string name="feat_notification_glance_desc">احتفظ بـ AOD قيد التشغيل أثناء انتظار الإشعارات</string>
@@ -645,7 +633,6 @@
     <string name="downloading_update_progress">Downloading update (%1$d%%)</string>
     <string name="update_download_failed">Download failed</string>
     <string name="perm_accessibility_desc_remap">مطلوب لاعتراض أحداث زر الأجهزة</string>
-    <string name="perm_accessibility_desc_essentials_on_display">مطلوب اعتراض أحداث مفاتيح الصوت أثناء إيقاف تشغيل الشاشة لتشغيل طبقة Komorebi On Display.</string>
     <string name="perm_accessibility_desc_night_light">هناك حاجة لمراقبة التطبيقات الأمامية.</string>
     <string name="perm_write_secure_title">اكتب الإعدادات الآمنة</string>
     <string name="perm_write_secure_desc_common">مطلوب لأيقونات شريط الحالة وأمان قفل الشاشة</string>
@@ -776,7 +763,6 @@
     <string name="action_what_is_this">ما هذا؟</string>
     <string name="update_available_title">التحديث متاح</string>
     <string name="about_desc_your_android">ألقِ نظرةً تفصيليةً على مواصفات جهازك من حيث المكونات المادية والبرمجية. تُستقى هذه المعلومات من موقع GSMArena وخصائص النظام لتوفير نظرة شاملة على جهازك الذي يعمل بنظام Android.</string>
-    <string name="about_desc_essentials_on_display">يعرض Komorebi On Display نافذة \"قيد التشغيل\" على شاشة القفل عند تشغيل الموسيقى وتغيير التشغيل. \n\nإذا كان جهازك لا يدعم النوافذ المنبثقة على شاشة العرض الدائم (AOD)، يمكنك اختيار شاشة التوقف Ambience المضافة في إعدادات Android كبديل لتعمل أثناء الشحن.</string>
     <string name="about_desc_notification_lighting">تضيف إضاءة الإشعارات تأثيرًا جميلاً لإضاءة الحافة عندما تتلقى الإشعارات. \n\n يمكنك تخصيص نمط الرسوم المتحركة والألوان والسلوك. إنه يعمل حتى عندما تكون الشاشة مغلقة (تعتمد على OEM) أو أعلى تطبيقك الحالي. اختر التطبيقات أو أولوية الإشعارات أو السلوك الذي يجب تشغيله من عناصر التحكم المحددة. إذا كان OEM الخاص بك لا يدعم التراكبات أعلى من AOD، فالجأ إلى خيار العرض المحيطي الموجود أدناه.</string>
     <string name="about_desc_screen_off_widget">قم بإيقاف تشغيل الشاشة بسهولة بنقرة على أداة شفافة يمكن تغيير حجمها ولا تضيف أيقونات أو أي فوضى إلى شاشتك الرئيسية.</string>
     <string name="about_desc_statusbar_icons">Take full control over your status bar.\n\nHide individual icons like WiFi, Bluetooth, or cellular data, hide all system or notification icons at once, or only hide system icons while the device is locked. Smart visibility can hide mobile data automatically when WiFi is connected or in certain modes.\n\nYou can also show seconds in the clock, change its position or hide it, show the battery percentage, hide the camera and microphone chips, or hide the entire status bar. Some advanced flags need Shizuku or Root.\n\nThese are AOSP controls, so your device OS might not respect all of them.</string>

@@ -1,4 +1,8 @@
-HSPLcom/sameerasw/essentials/island/ui/**;->**(**)**
-HSPLcom/sameerasw/essentials/island/service/**;->**(**)**
-Lcom/sameerasw/essentials/island/ui/**;
-Lcom/sameerasw/essentials/island/service/**;
+HSPLcom/aislingheart/komorebi/KomorebiApp;->**(**)**
+HSPLcom/aislingheart/komorebi/ui/activities/PixelSearchResultsActivity**;->**(**)**
+HSPLcom/aislingheart/komorebi/services/SearchOverlayController**;->**(**)**
+HSPLcom/aislingheart/komorebi/search/**;->**(**)**
+Lcom/aislingheart/komorebi/KomorebiApp;
+Lcom/aislingheart/komorebi/ui/activities/PixelSearchResultsActivity;
+Lcom/aislingheart/komorebi/services/SearchOverlayController;
+Lcom/aislingheart/komorebi/search/**;
