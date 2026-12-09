@@ -5807,6 +5807,79 @@
       sleep: function () { return hostCall("health.sleep", {}); },
       steps: function () { return hostCall("health.steps", {}); },
     },
+    "@komorebi/android": {
+      contentQuery: function (uri, options) {
+        const opts = (options && typeof options === "object") ? options : {};
+        return hostCall("android.contentQuery", {
+          uri: uri == null ? "" : String(uri),
+          projection: Array.isArray(opts.projection) ? opts.projection.map(String) : undefined,
+          selection: opts.selection != null ? String(opts.selection) : undefined,
+          selectionArgs: Array.isArray(opts.selectionArgs) ? opts.selectionArgs.map(String) : undefined,
+          sortOrder: opts.sortOrder != null ? String(opts.sortOrder) : undefined,
+          maxRows: opts.maxRows != null ? Number(opts.maxRows) : undefined,
+        });
+      },
+      contentInsert: function (uri, values) {
+        return hostCall("android.contentInsert", {
+          uri: uri == null ? "" : String(uri),
+          values: (values !== undefined && values !== null && typeof values === "object") ? values : null,
+        });
+      },
+      contentUpdate: function (uri, values, options) {
+        const opts = (options && typeof options === "object") ? options : {};
+        return hostCall("android.contentUpdate", {
+          uri: uri == null ? "" : String(uri),
+          values: (values !== undefined && values !== null && typeof values === "object") ? values : null,
+          selection: opts.selection != null ? String(opts.selection) : undefined,
+          selectionArgs: Array.isArray(opts.selectionArgs) ? opts.selectionArgs.map(String) : undefined,
+        });
+      },
+      contentDelete: function (uri, options) {
+        const opts = (options && typeof options === "object") ? options : {};
+        return hostCall("android.contentDelete", {
+          uri: uri == null ? "" : String(uri),
+          selection: opts.selection != null ? String(opts.selection) : undefined,
+          selectionArgs: Array.isArray(opts.selectionArgs) ? opts.selectionArgs.map(String) : undefined,
+        });
+      },
+      sendBroadcast: function (options) {
+        const opts = (options && typeof options === "object") ? options : {};
+        return hostCall("android.sendBroadcast", {
+          action: opts.action != null ? String(opts.action) : "",
+          packageName: opts.packageName != null ? String(opts.packageName) : undefined,
+          className: opts.className != null ? String(opts.className) : undefined,
+          extras: (opts.extras && typeof opts.extras === "object") ? opts.extras : undefined,
+        });
+      },
+      startActivity: function (options) {
+        const opts = (options && typeof options === "object") ? options : {};
+        return hostCall("android.startActivity", {
+          action: opts.action != null ? String(opts.action) : undefined,
+          data: opts.data != null ? String(opts.data) : undefined,
+          type: opts.type != null ? String(opts.type) : undefined,
+          packageName: opts.packageName != null ? String(opts.packageName) : undefined,
+          className: opts.className != null ? String(opts.className) : undefined,
+          extras: (opts.extras && typeof opts.extras === "object") ? opts.extras : undefined,
+        });
+      },
+      checkPermissions: function (permissions) {
+        const list = Array.isArray(permissions)
+          ? permissions.map(String)
+          : (permissions != null ? [String(permissions)] : []);
+        return hostCall("android.checkPermissions", { permissions: list });
+      },
+      requestPermissions: function (permissions) {
+        const list = Array.isArray(permissions)
+          ? permissions.map(String)
+          : (permissions != null ? [String(permissions)] : []);
+        return hostCall("android.requestPermissions", { permissions: list });
+      },
+      isAppInstalled: function (packageName) {
+        return hostCall("android.isAppInstalled", {
+          packageName: packageName == null ? "" : String(packageName),
+        });
+      },
+    },
     "node:child_process": nodeChildProcess,
     "node:perf_hooks": { performance: global.performance },
     "node:assert": Object.assign(

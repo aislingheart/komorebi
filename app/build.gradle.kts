@@ -91,8 +91,8 @@ android {
         applicationId = "com.aislingheart.komorebi"
         minSdk = 26
         targetSdk = 37
-        versionCode = 111
-        versionName = "0.13.1"
+        versionCode = 112
+        versionName = "0.14.0"
 
         val whatsNewCounter = 11
         buildConfigField("int", "WHATS_NEW_COUNTER", whatsNewCounter.toString())

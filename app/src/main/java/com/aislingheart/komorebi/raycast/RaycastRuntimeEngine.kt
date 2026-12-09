@@ -12,6 +12,7 @@ import android.os.PersistableBundle
 import android.util.Base64
 import android.util.Log
 import android.webkit.MimeTypeMap
+import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
 import com.dokar.quickjs.QuickJs
 import com.dokar.quickjs.binding.asyncFunction
@@ -35,6 +36,8 @@ import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import okhttp3.Call
 import okhttp3.Callback
@@ -82,6 +85,11 @@ data class RaycastAlertRequest(
     val primaryStyle: String,
     val dismissTitle: String,
     val deferred: CompletableDeferred<Boolean>,
+)
+
+data class RaycastPermissionRequest(
+    val permissions: List<String>,
+    val deferred: CompletableDeferred<Map<String, Boolean>>,
 )
 
 class RaycastRuntimeEngine(
@@ -351,6 +359,12 @@ class RaycastRuntimeEngine(
 
     private val _alertRequests = MutableSharedFlow<RaycastAlertRequest>(extraBufferCapacity = 4)
     val alertRequests = _alertRequests.asSharedFlow()
+
+    private val _permissionRequests = MutableSharedFlow<RaycastPermissionRequest>(extraBufferCapacity = 4)
+    val permissionRequests = _permissionRequests.asSharedFlow()
+
+    private val authorityPromptMutex = Mutex()
+    private val permissionPromptMutex = Mutex()
 
     private val _closeRequests = MutableSharedFlow<Unit>(extraBufferCapacity = 4)
     val closeRequests = _closeRequests.asSharedFlow()
@@ -1439,6 +1453,15 @@ class RaycastRuntimeEngine(
                 }
                 gson.toJson(payload)
             }
+            "android.contentQuery" -> handleAndroidContentQuery(obj)
+            "android.contentInsert" -> handleAndroidContentInsert(obj)
+            "android.contentUpdate" -> handleAndroidContentUpdate(obj)
+            "android.contentDelete" -> handleAndroidContentDelete(obj)
+            "android.sendBroadcast" -> handleAndroidSendBroadcast(obj)
+            "android.startActivity" -> handleAndroidStartActivity(obj)
+            "android.checkPermissions" -> handleAndroidCheckPermissions(obj)
+            "android.requestPermissions" -> handleAndroidRequestPermissions(obj)
+            "android.isAppInstalled" -> handleAndroidIsAppInstalled(obj)
             "system.getSelectedText" -> {
                 if (!ExtensionPermissionManager.isAllowed(context, extension.id, ExtensionCapability.SCREEN_CONTEXT)) {
                     return gson.toJson("")
@@ -1579,6 +1602,395 @@ class RaycastRuntimeEngine(
             }
             else -> null
         }
+    }
+
+    private suspend fun ensureAndroidAuthorityAccess(
+        authority: String,
+        write: Boolean,
+    ): String? {
+        val target = authority.trim()
+        if (ExtensionPermissionManager.isBlockedAuthority(target, context.packageName)) {
+            return "Access to internal Komorebi authority '$target' is blocked."
+        }
+        if (ExtensionPermissionManager.isAuthorityAllowed(context, extension.id, target, write, context.packageName)) {
+            return null
+        }
+        return authorityPromptMutex.withLock {
+            if (ExtensionPermissionManager.isAuthorityAllowed(context, extension.id, target, write, context.packageName)) {
+                return@withLock null
+            }
+            val deferred = CompletableDeferred<Boolean>()
+            val actionPhrase = if (write) "write/send data to" else "read data from"
+            _alertRequests.emit(
+                RaycastAlertRequest(
+                    title = if (write) "Allow App Data Write" else "Allow App Data Read",
+                    message = "Allow '${extension.displayTitle}' to $actionPhrase $target?",
+                    primaryTitle = "Allow",
+                    primaryStyle = "Default",
+                    dismissTitle = "Deny",
+                    deferred = deferred,
+                ),
+            )
+            val approved = deferred.await()
+            if (approved) {
+                ExtensionPermissionManager.setAuthorityAllowed(
+                    context = context,
+                    extensionId = extension.id,
+                    authority = target,
+                    write = write,
+                    allowed = true,
+                    applicationId = context.packageName,
+                )
+                null
+            } else {
+                "Access to '$target' was denied for ${extension.displayTitle}."
+            }
+        }
+    }
+
+    private fun jsonStringOrNull(obj: JsonObject, key: String): String? {
+        if (!obj.has(key)) return null
+        val el = obj.get(key)
+        if (el == null || el.isJsonNull) return null
+        return runCatching { el.asString }.getOrNull()
+    }
+
+    private fun jsonObjectOrNull(obj: JsonObject, key: String): JsonObject? {
+        if (!obj.has(key)) return null
+        val el = obj.get(key)
+        if (el == null || el.isJsonNull || !el.isJsonObject) return null
+        return el.asJsonObject
+    }
+
+    private fun jsonStringArrayOrNull(obj: JsonObject, key: String): Array<String>? {
+        if (!obj.has(key)) return null
+        val el = obj.get(key)
+        if (el == null || el.isJsonNull || !el.isJsonArray) return null
+        return AndroidBridgeHelper.parseStringList(el.asJsonArray)?.toTypedArray()
+    }
+
+    private fun formatAndroidError(err: Throwable): String {
+        val msg = err.localizedMessage?.takeIf { it.isNotBlank() }
+        return if (msg != null) "${err.javaClass.simpleName}: $msg" else err.javaClass.simpleName
+    }
+
+    private suspend fun handleAndroidContentQuery(obj: JsonObject): String {
+        val rawUri = jsonStringOrNull(obj, "uri").orEmpty()
+        val authority = AndroidBridgeHelper.extractContentAuthority(rawUri)
+            ?: return AndroidBridgeHelper.toJsonQueryErrorResponse(
+                "Invalid content URI '$rawUri'. Expected a content:// URI with a valid authority.",
+            )
+        ensureAndroidAuthorityAccess(authority, write = false)?.let { err ->
+            return AndroidBridgeHelper.toJsonQueryErrorResponse(err)
+        }
+        val projection = jsonStringArrayOrNull(obj, "projection")
+        val selection = jsonStringOrNull(obj, "selection")
+        val selectionArgs = jsonStringArrayOrNull(obj, "selectionArgs")
+        val sortOrder = jsonStringOrNull(obj, "sortOrder")
+        val maxRows = obj.get("maxRows")
+            ?.takeIf { !it.isJsonNull && it.isJsonPrimitive }
+            ?.let { runCatching { it.asInt }.getOrNull() }
+            ?: AndroidBridgeHelper.DEFAULT_MAX_ROWS
+
+        return withContext(Dispatchers.IO) {
+            try {
+                val parsedUri = Uri.parse(rawUri)
+                val cursor = context.contentResolver.query(
+                    parsedUri,
+                    projection,
+                    selection,
+                    selectionArgs,
+                    sortOrder,
+                )
+                val result = AndroidBridgeHelper.readCursor(cursor, maxRows)
+                AndroidBridgeHelper.toJsonQueryResponse(result)
+            } catch (e: SecurityException) {
+                AndroidBridgeHelper.toJsonQueryErrorResponse(formatAndroidError(e))
+            } catch (e: IllegalArgumentException) {
+                AndroidBridgeHelper.toJsonQueryErrorResponse(formatAndroidError(e))
+            } catch (e: Throwable) {
+                if (e is CancellationException) throw e
+                AndroidBridgeHelper.toJsonQueryErrorResponse(formatAndroidError(e))
+            }
+        }
+    }
+
+    private suspend fun handleAndroidContentInsert(obj: JsonObject): String {
+        val rawUri = jsonStringOrNull(obj, "uri").orEmpty()
+        val authority = AndroidBridgeHelper.extractContentAuthority(rawUri)
+            ?: return AndroidBridgeHelper.toJsonInsertResponse(
+                uri = null,
+                error = "Invalid content URI '$rawUri'. Expected a content:// URI with a valid authority.",
+            )
+        ensureAndroidAuthorityAccess(authority, write = true)?.let { err ->
+            return AndroidBridgeHelper.toJsonInsertResponse(uri = null, error = err)
+        }
+        val valuesObj = jsonObjectOrNull(obj, "values")
+        return withContext(Dispatchers.IO) {
+            try {
+                val parsedUri = Uri.parse(rawUri)
+                val contentValues = AndroidBridgeHelper.toContentValues(valuesObj)
+                val inserted = context.contentResolver.insert(parsedUri, contentValues)
+                AndroidBridgeHelper.toJsonInsertResponse(uri = inserted?.toString())
+            } catch (e: SecurityException) {
+                AndroidBridgeHelper.toJsonInsertResponse(uri = null, error = formatAndroidError(e))
+            } catch (e: IllegalArgumentException) {
+                AndroidBridgeHelper.toJsonInsertResponse(uri = null, error = formatAndroidError(e))
+            } catch (e: Throwable) {
+                if (e is CancellationException) throw e
+                AndroidBridgeHelper.toJsonInsertResponse(uri = null, error = formatAndroidError(e))
+            }
+        }
+    }
+
+    private suspend fun handleAndroidContentUpdate(obj: JsonObject): String {
+        val rawUri = jsonStringOrNull(obj, "uri").orEmpty()
+        val authority = AndroidBridgeHelper.extractContentAuthority(rawUri)
+            ?: return AndroidBridgeHelper.toJsonCountResponse(
+                count = 0,
+                error = "Invalid content URI '$rawUri'. Expected a content:// URI with a valid authority.",
+            )
+        ensureAndroidAuthorityAccess(authority, write = true)?.let { err ->
+            return AndroidBridgeHelper.toJsonCountResponse(count = 0, error = err)
+        }
+        val valuesObj = jsonObjectOrNull(obj, "values")
+        val selection = jsonStringOrNull(obj, "selection")
+        val selectionArgs = jsonStringArrayOrNull(obj, "selectionArgs")
+        return withContext(Dispatchers.IO) {
+            try {
+                val parsedUri = Uri.parse(rawUri)
+                val contentValues = AndroidBridgeHelper.toContentValues(valuesObj)
+                val updated = context.contentResolver.update(parsedUri, contentValues, selection, selectionArgs)
+                AndroidBridgeHelper.toJsonCountResponse(count = updated)
+            } catch (e: SecurityException) {
+                AndroidBridgeHelper.toJsonCountResponse(count = 0, error = formatAndroidError(e))
+            } catch (e: IllegalArgumentException) {
+                AndroidBridgeHelper.toJsonCountResponse(count = 0, error = formatAndroidError(e))
+            } catch (e: Throwable) {
+                if (e is CancellationException) throw e
+                AndroidBridgeHelper.toJsonCountResponse(count = 0, error = formatAndroidError(e))
+            }
+        }
+    }
+
+    private suspend fun handleAndroidContentDelete(obj: JsonObject): String {
+        val rawUri = jsonStringOrNull(obj, "uri").orEmpty()
+        val authority = AndroidBridgeHelper.extractContentAuthority(rawUri)
+            ?: return AndroidBridgeHelper.toJsonCountResponse(
+                count = 0,
+                error = "Invalid content URI '$rawUri'. Expected a content:// URI with a valid authority.",
+            )
+        ensureAndroidAuthorityAccess(authority, write = true)?.let { err ->
+            return AndroidBridgeHelper.toJsonCountResponse(count = 0, error = err)
+        }
+        val selection = jsonStringOrNull(obj, "selection")
+        val selectionArgs = jsonStringArrayOrNull(obj, "selectionArgs")
+        return withContext(Dispatchers.IO) {
+            try {
+                val parsedUri = Uri.parse(rawUri)
+                val deleted = context.contentResolver.delete(parsedUri, selection, selectionArgs)
+                AndroidBridgeHelper.toJsonCountResponse(count = deleted)
+            } catch (e: SecurityException) {
+                AndroidBridgeHelper.toJsonCountResponse(count = 0, error = formatAndroidError(e))
+            } catch (e: IllegalArgumentException) {
+                AndroidBridgeHelper.toJsonCountResponse(count = 0, error = formatAndroidError(e))
+            } catch (e: Throwable) {
+                if (e is CancellationException) throw e
+                AndroidBridgeHelper.toJsonCountResponse(count = 0, error = formatAndroidError(e))
+            }
+        }
+    }
+
+    private suspend fun handleAndroidSendBroadcast(obj: JsonObject): String {
+        val action = jsonStringOrNull(obj, "action")?.trim().orEmpty()
+        if (action.isEmpty()) {
+            return AndroidBridgeHelper.toJsonOkResponse(ok = false, error = "Broadcast action is required.")
+        }
+        val packageName = jsonStringOrNull(obj, "packageName")?.trim()?.takeIf { it.isNotEmpty() }
+        val className = jsonStringOrNull(obj, "className")?.trim()?.takeIf { it.isNotEmpty() }
+        val extrasObj = jsonObjectOrNull(obj, "extras")
+
+        if (ExtensionPermissionManager.isBlockedAuthority(action, context.packageName) ||
+            (packageName != null && ExtensionPermissionManager.isBlockedAuthority(packageName, context.packageName)) ||
+            (className != null && ExtensionPermissionManager.isBlockedAuthority(className, context.packageName))
+        ) {
+            return AndroidBridgeHelper.toJsonOkResponse(
+                ok = false,
+                error = "Sending broadcasts to internal Komorebi components is blocked.",
+            )
+        }
+
+        val target = packageName ?: action
+        ensureAndroidAuthorityAccess(target, write = true)?.let { err ->
+            return AndroidBridgeHelper.toJsonOkResponse(ok = false, error = err)
+        }
+
+        return withContext(Dispatchers.IO) {
+            try {
+                val intent = Intent(action).apply {
+                    when {
+                        packageName != null && className != null -> setClassName(packageName, className)
+                        packageName != null -> setPackage(packageName)
+                    }
+                    AndroidBridgeHelper.applyIntentExtras(this, extrasObj)
+                }
+                context.sendBroadcast(intent)
+                AndroidBridgeHelper.toJsonOkResponse(ok = true)
+            } catch (e: SecurityException) {
+                AndroidBridgeHelper.toJsonOkResponse(ok = false, error = formatAndroidError(e))
+            } catch (e: IllegalArgumentException) {
+                AndroidBridgeHelper.toJsonOkResponse(ok = false, error = formatAndroidError(e))
+            } catch (e: Throwable) {
+                if (e is CancellationException) throw e
+                AndroidBridgeHelper.toJsonOkResponse(ok = false, error = formatAndroidError(e))
+            }
+        }
+    }
+
+    private suspend fun handleAndroidStartActivity(obj: JsonObject): String {
+        val action = jsonStringOrNull(obj, "action")?.trim()?.takeIf { it.isNotEmpty() }
+        val data = jsonStringOrNull(obj, "data")?.trim()?.takeIf { it.isNotEmpty() }
+        val type = jsonStringOrNull(obj, "type")?.trim()?.takeIf { it.isNotEmpty() }
+        val packageName = jsonStringOrNull(obj, "packageName")?.trim()?.takeIf { it.isNotEmpty() }
+        val className = jsonStringOrNull(obj, "className")?.trim()?.takeIf { it.isNotEmpty() }
+        val extrasObj = jsonObjectOrNull(obj, "extras")
+
+        if (action == null && data == null && packageName == null && className == null) {
+            return AndroidBridgeHelper.toJsonOkResponse(
+                ok = false,
+                error = "startActivity requires at least action, data, or packageName.",
+            )
+        }
+        if ((packageName != null && ExtensionPermissionManager.isBlockedAuthority(packageName, context.packageName)) ||
+            (className != null && ExtensionPermissionManager.isBlockedAuthority(className, context.packageName)) ||
+            (action != null && ExtensionPermissionManager.isBlockedAuthority(action, context.packageName))
+        ) {
+            return AndroidBridgeHelper.toJsonOkResponse(
+                ok = false,
+                error = "Starting internal Komorebi activities is blocked.",
+            )
+        }
+        if (data != null) {
+            val contentAuthority = AndroidBridgeHelper.extractContentAuthority(data)
+            if (contentAuthority != null &&
+                ExtensionPermissionManager.isBlockedAuthority(contentAuthority, context.packageName)
+            ) {
+                return AndroidBridgeHelper.toJsonOkResponse(
+                    ok = false,
+                    error = "Access to internal Komorebi authority '$contentAuthority' is blocked.",
+                )
+            }
+        }
+
+        return withContext(Dispatchers.Main) {
+            try {
+                val intent = if (action == null && data == null && type == null && packageName != null && className == null) {
+                    context.packageManager.getLaunchIntentForPackage(packageName)
+                        ?: return@withContext AndroidBridgeHelper.toJsonOkResponse(
+                            ok = false,
+                            error = "No launch activity found for package '$packageName'.",
+                        )
+                } else {
+                    (if (action != null) Intent(action) else Intent()).apply {
+                        when {
+                            data != null && type != null -> setDataAndType(Uri.parse(data), type)
+                            data != null -> setData(Uri.parse(data))
+                            type != null -> setType(type)
+                        }
+                        when {
+                            packageName != null && className != null -> setClassName(packageName, className)
+                            packageName != null -> setPackage(packageName)
+                        }
+                        AndroidBridgeHelper.applyIntentExtras(this, extrasObj)
+                    }
+                }.apply {
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                }
+                context.startActivity(intent)
+                AndroidBridgeHelper.toJsonOkResponse(ok = true)
+            } catch (e: SecurityException) {
+                AndroidBridgeHelper.toJsonOkResponse(ok = false, error = formatAndroidError(e))
+            } catch (e: IllegalArgumentException) {
+                AndroidBridgeHelper.toJsonOkResponse(ok = false, error = formatAndroidError(e))
+            } catch (e: Throwable) {
+                if (e is CancellationException) throw e
+                AndroidBridgeHelper.toJsonOkResponse(ok = false, error = formatAndroidError(e))
+            }
+        }
+    }
+
+    private fun handleAndroidCheckPermissions(obj: JsonObject): String {
+        val requested = jsonStringArrayOrNull(obj, "permissions")
+            ?.map { it.trim() }
+            ?.filter { it.isNotEmpty() }
+            ?.distinct()
+            .orEmpty()
+        val result = LinkedHashMap<String, Boolean>(requested.size)
+        for (perm in requested) {
+            result[perm] = runCatching {
+                ContextCompat.checkSelfPermission(context, perm) == PackageManager.PERMISSION_GRANTED
+            }.getOrDefault(false)
+        }
+        return gson.toJson(result)
+    }
+
+    private suspend fun handleAndroidRequestPermissions(obj: JsonObject): String {
+        val requested = jsonStringArrayOrNull(obj, "permissions")
+            ?.map { it.trim() }
+            ?.filter { it.isNotEmpty() }
+            ?.distinct()
+            .orEmpty()
+        if (requested.isEmpty()) return "{}"
+
+        return permissionPromptMutex.withLock {
+            val currentStatus = LinkedHashMap<String, Boolean>(requested.size)
+            val missing = ArrayList<String>()
+            for (perm in requested) {
+                val granted = runCatching {
+                    ContextCompat.checkSelfPermission(context, perm) == PackageManager.PERMISSION_GRANTED
+                }.getOrDefault(false)
+                currentStatus[perm] = granted
+                if (!granted) missing.add(perm)
+            }
+            if (missing.isEmpty()) {
+                return@withLock gson.toJson(currentStatus)
+            }
+
+            val deferred = CompletableDeferred<Map<String, Boolean>>()
+            _permissionRequests.emit(
+                RaycastPermissionRequest(
+                    permissions = missing,
+                    deferred = deferred,
+                ),
+            )
+            val grantResults = deferred.await()
+            for (perm in missing) {
+                currentStatus[perm] = grantResults[perm] ?: runCatching {
+                    ContextCompat.checkSelfPermission(context, perm) == PackageManager.PERMISSION_GRANTED
+                }.getOrDefault(false)
+            }
+            gson.toJson(currentStatus)
+        }
+    }
+
+    private suspend fun handleAndroidIsAppInstalled(obj: JsonObject): String {
+        val packageName = jsonStringOrNull(obj, "packageName")?.trim().orEmpty()
+        if (packageName.isEmpty()) return "false"
+        val installed = withContext(Dispatchers.IO) {
+            runCatching {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    context.packageManager.getPackageInfo(
+                        packageName,
+                        PackageManager.PackageInfoFlags.of(0),
+                    )
+                } else {
+                    @Suppress("DEPRECATION")
+                    context.packageManager.getPackageInfo(packageName, 0)
+                }
+                true
+            }.getOrDefault(false)
+        }
+        return installed.toString()
     }
 
     private fun resolveOpenableExtensionFile(rawPath: String?): File? {

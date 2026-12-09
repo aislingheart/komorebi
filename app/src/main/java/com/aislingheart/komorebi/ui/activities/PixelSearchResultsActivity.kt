@@ -237,6 +237,7 @@ import com.aislingheart.komorebi.raycast.InstalledRaycastExtension
 import com.aislingheart.komorebi.raycast.RaycastActionPanelSpec
 import com.aislingheart.komorebi.raycast.RaycastActionPanelSheet
 import com.aislingheart.komorebi.raycast.RaycastAlertRequest
+import com.aislingheart.komorebi.raycast.RaycastPermissionRequest
 import com.aislingheart.komorebi.raycast.RaycastCommandManifest
 import com.aislingheart.komorebi.raycast.RaycastCompatibilityAnalyzer
 import com.aislingheart.komorebi.raycast.RaycastDropdownSpec
@@ -820,7 +821,7 @@ fun PixelSearchResultsScreen(
     var overlayMode by remember { mutableStateOf<InlineOverlayMode>(InlineOverlayMode.Search) }
     var hubTab by remember { mutableIntStateOf(0) }
     var hubQuery by remember { mutableStateOf("") }
-    var storeSource by remember { mutableStateOf("raycast") }
+    var storeSource by remember { mutableStateOf("komorebi") }
     var installedExtensions by remember {
         mutableStateOf<List<InstalledRaycastExtension>>(emptyList())
     }
@@ -1254,6 +1255,7 @@ fun PixelSearchResultsScreen(
         dragOffsetY = 0f
         hubTab = initialTab
         hubQuery = ""
+        storeSource = "komorebi"
         activeScope = null
         overlayMode = InlineOverlayMode.ExtensionsHub(initialTab = initialTab)
     }
@@ -6013,6 +6015,11 @@ private fun BoxScope.InlineExtensionsHubOverlay(
                     .horizontalScroll(rememberScrollState()),
             ) {
                 FilterChip(
+                    selected = storeSource == "komorebi",
+                    onClick = { onStoreSourceChange("komorebi") },
+                    label = { Text("Komorebi") },
+                )
+                FilterChip(
                     selected = storeSource == "raycast",
                     onClick = { onStoreSourceChange("raycast") },
                     label = { Text("Raycast Store") },
@@ -6021,11 +6028,6 @@ private fun BoxScope.InlineExtensionsHubOverlay(
                     selected = storeSource == "vicinae",
                     onClick = { onStoreSourceChange("vicinae") },
                     label = { Text("Vicinae Store") },
-                )
-                FilterChip(
-                    selected = storeSource == "komorebi",
-                    onClick = { onStoreSourceChange("komorebi") },
-                    label = { Text("Komorebi") },
                 )
             }
         }
@@ -6377,6 +6379,12 @@ private fun BoxScope.InlineExtensionRunnerOverlay(
     val errorState by runtime.errorState.collectAsState()
     val snackbarHostState = remember { SnackbarHostState() }
     var pendingAlert by remember { mutableStateOf<RaycastAlertRequest?>(null) }
+    val pendingPermissionRequest = remember { java.util.concurrent.atomic.AtomicReference<RaycastPermissionRequest?>(null) }
+    val permissionLauncher = rememberLauncherForActivityResult(
+        contract = androidx.activity.result.contract.ActivityResultContracts.RequestMultiplePermissions(),
+    ) { grantResults ->
+        pendingPermissionRequest.getAndSet(null)?.deferred?.complete(grantResults)
+    }
     var showPreferences by remember { mutableStateOf(false) }
     var inspectingReport by remember { mutableStateOf<CompatibilityReport?>(null) }
     val hasPreferences = remember(extension, command) {
@@ -6398,6 +6406,17 @@ private fun BoxScope.InlineExtensionRunnerOverlay(
     }
     LaunchedEffect(runtime) {
         runtime.alertRequests.collect { req -> pendingAlert = req }
+    }
+    DisposableEffect(runtime) {
+        onDispose {
+            pendingPermissionRequest.getAndSet(null)?.deferred?.complete(emptyMap())
+        }
+    }
+    LaunchedEffect(runtime) {
+        runtime.permissionRequests.collect { req ->
+            pendingPermissionRequest.getAndSet(req)?.deferred?.complete(emptyMap())
+            permissionLauncher.launch(req.permissions.toTypedArray())
+        }
     }
     LaunchedEffect(runtime) {
         runtime.closeRequests.collect { onBack() }

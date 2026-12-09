@@ -52,6 +52,7 @@ object RaycastCompatibilityAnalyzer {
                 "@raycast/api", "@vicinae/api", "@raycast/utils",
                 "fs/promises", // explicit non-prefixed alias in the table
                 "@komorebi/health",
+                "@komorebi/android",
                 "dequal", "dequal/lite",
             ),
         )
@@ -295,6 +296,7 @@ object RaycastCompatibilityAnalyzer {
     private val knownSafeApis = listOf(
         "@raycast/api" to Regex("[\"']@raycast/api[\"']"),
         "@raycast/utils" to Regex("[\"']@raycast/utils[\"']"),
+        "@komorebi/android" to Regex("[\"']@komorebi/android[\"']"),
         "fetch" to Regex("\\bfetch\\s*\\("),
         "LocalStorage" to Regex("\\bLocalStorage\\b"),
         "Cache" to Regex("\\bCache\\b"),

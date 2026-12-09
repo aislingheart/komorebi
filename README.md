@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="docs/assets/icon.svg" width="84" height="84" alt="Komorebi" />
+<img src="docs/assets/banner.png" width="100%" alt="Komorebi — Command Palette & Extension Runtime for Android" />
 
 # Komorebi
 
@@ -32,12 +32,12 @@
 ### Universal Command Palette
 - **Instant Search:** Search apps, shortcuts, contacts, files, system settings, web engines, and supported third-party app providers from one overlay.
 - **Inline Controls & Updates:** Toggle settings, adjust brightness or volume, and check or install Komorebi updates right inside search results.
-- **Offline Semantic Photo Search:** Index and search your photo library completely on-device using ML Kit OCR and visual indexing.
+- **Offline Photo & Document Search:** Index and search photos (ML Kit vision + OCR) and whole-device documents completely on-device, with background indexing, live progress notifications, and configurable auto-index intervals (Hourly, 6h, 12h, Daily, Weekly).
 - **Context-Aware Ranking:** Adapts to your recent launches to surface your most relevant apps, tools, and commands first.
 
 ### Raycast & Vicinae Extensions
-- **Built-in Store Browser:** Browse and install extensions from the **Raycast Store** and **Vicinae Store**, with automatic Android compatibility analysis (`Full` / `Partial Support`).
-- **Native Jetpack Compose Runtime:** Runs `@raycast/api` and `@vicinae/api` extensions (`List`, `Grid`, `Detail`, `Form`, `ActionPanel`, toasts, and HUD) inline or full-screen.
+- **Built-in Store Browser:** Defaults to the **Komorebi Store** alongside the **Raycast Store** and **Vicinae Store**, with automatic Android compatibility analysis (`Full` / `Partial Support`).
+- **Native Jetpack Compose Runtime & `@komorebi/android` Bridge:** Runs `@raycast/api`, `@vicinae/api`, `@komorebi/health`, and `@komorebi/android` extensions (`ContentProvider`, intents/broadcasts, runtime permissions with per-authority user approval) inline or full-screen.
 - **OAuth & Deep Linking:** Supports `komorebi://oauth` and `raycast://oauth` callbacks for authenticated extensions.
 
 ### Built-in Tools & Calculator

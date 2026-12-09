@@ -120,7 +120,7 @@ private fun ExtensionsHubScreen(
     var selectedTab by remember { mutableIntStateOf(initialTab) }
     var installed by remember { mutableStateOf(RaycastExtensionRepository.listInstalledExtensions(context)) }
 
-    var storeSource by remember { mutableStateOf("raycast") } // "raycast", "vicinae", or "komorebi"
+    var storeSource by remember { mutableStateOf("komorebi") } // "komorebi", "raycast", or "vicinae"
     var storeQuery by remember { mutableStateOf("") }
     var storeListings by remember { mutableStateOf<List<StoreExtensionListing>>(emptyList()) }
     var storeLoading by remember { mutableStateOf(false) }
@@ -245,6 +245,11 @@ private fun ExtensionsHubScreen(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     FilterChip(
+                        selected = storeSource == "komorebi",
+                        onClick = { storeSource = "komorebi" },
+                        label = { Text("Komorebi") },
+                    )
+                    FilterChip(
                         selected = storeSource == "raycast",
                         onClick = { storeSource = "raycast" },
                         label = { Text("Raycast Store") },
@@ -253,11 +258,6 @@ private fun ExtensionsHubScreen(
                         selected = storeSource == "vicinae",
                         onClick = { storeSource = "vicinae" },
                         label = { Text("Vicinae Store") },
-                    )
-                    FilterChip(
-                        selected = storeSource == "komorebi",
-                        onClick = { storeSource = "komorebi" },
-                        label = { Text("Komorebi") },
                     )
                 }
                 OutlinedTextField(

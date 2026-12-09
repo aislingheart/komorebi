@@ -7,29 +7,36 @@
     <!-- Sun -->
     <path
         android:fillColor="#FFFFFF"
-        android:pathData="M54,24 a16,16 0 1,0 0,32 a16,16 0 1,0 0,-32 Z" />
+        android:pathData="M54,27 a11,11 0 1,0 0,22 a11,11 0 1,0 0,-22 Z" />
 
-    <!-- Light rays filtering through the trees -->
+    <!-- Expanding perspective sunlight rays -->
     <path
         android:fillColor="#FFFFFF"
-        android:pathData="M42,62 h24 l-2.4,7 h-19.2 Z" />
+        android:pathData="M46.8,54.5 h14.4 l2.2,7.2 h-18.8 Z" />
     <path
         android:fillColor="#FFFFFF"
-        android:pathData="M44.5,73 h19 l-2,6 h-15 Z" />
+        android:pathData="M43.9,64.0 h20.2 l2.2,7.2 h-24.6 Z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M41.0,73.5 h26.0 l2.2,7.2 h-30.4 Z" />
 
-    <!-- Tree trunks -->
+    <!-- Left tree canopy & trunk -->
     <path
         android:fillColor="#FFFFFF"
-        android:pathData="M25,48 h7 v40 h-7 Z" />
+        android:pathData="M30.5,46.5 C26.0,46.5 23.0,50.1 23.6,54.8 C20.5,56.8 19.8,61.6 22.1,65.9 C24.1,69.4 27.7,71.0 30.5,71.0 C33.3,71.0 36.9,69.4 38.9,65.9 C41.2,61.6 40.5,56.8 37.4,54.8 C38.0,50.1 35.0,46.5 30.5,46.5 Z" />
     <path
-        android:fillColor="#FFFFFF"
-        android:pathData="M76,48 h7 v40 h-7 Z" />
+        android:pathData="M30.5,70.0 V81.0"
+        android:strokeColor="#FFFFFF"
+        android:strokeLineCap="round"
+        android:strokeWidth="2.8" />
 
-    <!-- Tree canopies -->
+    <!-- Right tree canopy & trunk -->
     <path
         android:fillColor="#FFFFFF"
-        android:pathData="M28.5,51 C17.5,51 15.5,34 26,28 C36,22 48.5,29.5 48.5,40.5 C48.5,47.5 39,51 28.5,51 Z" />
+        android:pathData="M77.5,46.5 C82.0,46.5 85.0,50.1 84.4,54.8 C87.5,56.8 88.2,61.6 85.9,65.9 C83.9,69.4 80.3,71.0 77.5,71.0 C74.7,71.0 71.1,69.4 69.1,65.9 C66.8,61.6 67.5,56.8 70.6,54.8 C70.0,50.1 73.0,46.5 77.5,46.5 Z" />
     <path
-        android:fillColor="#FFFFFF"
-        android:pathData="M79.5,51 C90.5,51 92.5,34 82,28 C72,22 59.5,29.5 59.5,40.5 C59.5,47.5 69,51 79.5,51 Z" />
+        android:pathData="M77.5,70.0 V81.0"
+        android:strokeColor="#FFFFFF"
+        android:strokeLineCap="round"
+        android:strokeWidth="2.8" />
 </vector>

@@ -51,18 +51,11 @@ class PhotoIndexWorker(
         }
 
         fun schedulePeriodic(context: Context) {
-            val constraints = Constraints.Builder()
-                .setRequiresCharging(false)
-                .setRequiresBatteryNotLow(true)
-                .build()
-            val request = PeriodicWorkRequestBuilder<PhotoIndexWorker>(6, TimeUnit.HOURS)
-                .setConstraints(constraints)
-                .build()
-            WorkManager.getInstance(context.applicationContext).enqueueUniquePeriodicWork(
-                PERIODIC_WORK_NAME,
-                ExistingPeriodicWorkPolicy.KEEP,
-                request,
-            )
+            com.aislingheart.komorebi.search.BackgroundIndexScheduler.syncScheduleFromSettings(context)
+        }
+
+        fun cancelPeriodic(context: Context) {
+            WorkManager.getInstance(context.applicationContext).cancelUniqueWork(PERIODIC_WORK_NAME)
         }
     }
 }

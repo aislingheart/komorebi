@@ -113,23 +113,18 @@ class DocumentContentIndexWorker(
         }
 
         fun schedulePeriodic(context: Context) {
-            val constraints = Constraints.Builder()
-                .setRequiresBatteryNotLow(true)
-                .build()
-            val request = PeriodicWorkRequestBuilder<DocumentContentIndexWorker>(12, TimeUnit.HOURS)
-                .setConstraints(constraints)
-                .build()
-            WorkManager.getInstance(context.applicationContext).enqueueUniquePeriodicWork(
-                WORK_NAME_PERIODIC,
-                ExistingPeriodicWorkPolicy.KEEP,
-                request,
-            )
+            BackgroundIndexScheduler.syncScheduleFromSettings(context)
+        }
+
+        fun cancelPeriodic(context: Context) {
+            WorkManager.getInstance(context.applicationContext).cancelUniqueWork(WORK_NAME_PERIODIC)
         }
 
         fun cancel(context: Context) {
             val wm = WorkManager.getInstance(context.applicationContext)
             wm.cancelUniqueWork(WORK_NAME_ONCE)
             wm.cancelUniqueWork(WORK_NAME_PERIODIC)
+            wm.cancelUniqueWork(BackgroundIndexWorker.WORK_NAME_DOCUMENTS)
         }
     }
 }

@@ -10,9 +10,13 @@
 
 package com.aislingheart.komorebi.ui.activities
 
+import android.Manifest
+import android.os.Build
 import android.os.Bundle
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -42,6 +46,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.InputChip
@@ -61,6 +66,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -81,16 +87,19 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.work.WorkManager
 import com.aislingheart.komorebi.R
 import com.aislingheart.komorebi.data.repository.SettingsRepository
+import com.aislingheart.komorebi.search.AutoIndexInterval
+import com.aislingheart.komorebi.search.BackgroundIndexScheduler
+import com.aislingheart.komorebi.search.BackgroundIndexWorker
 import com.aislingheart.komorebi.search.DocumentContentIndexWorker
-import com.aislingheart.komorebi.search.DocumentContentIndexer
 import com.aislingheart.komorebi.search.DomainHealth
 import com.aislingheart.komorebi.search.DomainIndexProgress
 import com.aislingheart.komorebi.search.IndexHealthSummary
+import com.aislingheart.komorebi.search.IndexNotificationManager
 import com.aislingheart.komorebi.search.IndexProgressBus
 import com.aislingheart.komorebi.search.SearchIndex
-import com.aislingheart.komorebi.search.semantic.PhotoIndexWorker
 import com.aislingheart.komorebi.search.semantic.PhotoSemanticEngine
 import com.aislingheart.komorebi.ui.core.cards.IconToggleItem
 import com.aislingheart.komorebi.ui.core.containers.RoundedCardContainer
@@ -140,11 +149,34 @@ fun IndexControlScreen(onBack: () -> Unit) {
     val docsProgress = progressMap[IndexProgressBus.DOMAIN_DOCUMENTS]
     val photosProgress = progressMap[IndexProgressBus.DOMAIN_PHOTOS]
 
+    val manualWorkInfos by remember(context) {
+        WorkManager.getInstance(context.applicationContext)
+            .getWorkInfosByTagFlow(BackgroundIndexWorker.TAG_MANUAL_SYNC)
+    }.collectAsState(initial = emptyList())
+    val hasActiveBackgroundJob = remember(manualWorkInfos) {
+        manualWorkInfos.any { !it.state.isFinished }
+    }
+
     var summary by remember { mutableStateOf<IndexHealthSummary?>(null) }
-    var isSyncingAll by remember { mutableStateOf(false) }
     var rebuildingDomainId by remember { mutableStateOf<String?>(null) }
-    var isSyncingPhotos by remember { mutableStateOf(false) }
-    var isSyncingDocs by remember { mutableStateOf(false) }
+
+    var autoIndexInterval by remember {
+        mutableStateOf(BackgroundIndexScheduler.getInterval(context))
+    }
+    var indexNotificationsEnabled by remember {
+        mutableStateOf(repo.isIndexNotificationsEnabled())
+    }
+    var hasNotificationPermission by remember {
+        mutableStateOf(IndexNotificationManager.canPostNotifications(context))
+    }
+    var lastAutoRunMs by remember {
+        mutableLongStateOf(repo.getLastAutoIndexRunMs())
+    }
+    val notificationPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission(),
+    ) { granted ->
+        hasNotificationPermission = granted || IndexNotificationManager.canPostNotifications(context)
+    }
 
     var indexedPhotoCount by remember { mutableIntStateOf(0) }
     var devicePhotoCount by remember { mutableIntStateOf(0) }
@@ -184,6 +216,8 @@ fun IndexControlScreen(onBack: () -> Unit) {
         indexedPhotoCount = PhotoSemanticEngine.getIndexedCount(context)
         devicePhotoCount = PhotoSemanticEngine.getDevicePhotoCount(context)
         hasAllFilesAccess = PermissionUtils.hasManageExternalStoragePermission(context)
+        hasNotificationPermission = IndexNotificationManager.canPostNotifications(context)
+        lastAutoRunMs = repo.getLastAutoIndexRunMs()
     }
 
     fun parsePhotoLimit(): Int {
@@ -193,45 +227,27 @@ fun IndexControlScreen(onBack: () -> Unit) {
     }
 
     fun runPhotoSync(forceFullRebuild: Boolean) {
-        if (isSyncingPhotos || photosProgress?.active == true) return
+        if (photosProgress?.active == true) return
         val limit = parsePhotoLimit()
         repo.setPhotoIndexLimit(limit)
         photoLimitInput = if (limit > 0) limit.toString() else ""
-        scope.launch {
-            isSyncingPhotos = true
-            try {
-                PhotoSemanticEngine.syncPhotos(
-                    context = context,
-                    maxPhotosOverride = limit,
-                    forceFullRebuild = forceFullRebuild,
-                )
-                PhotoIndexWorker.schedulePeriodic(context)
-                reloadHealth()
-            } finally {
-                isSyncingPhotos = false
-            }
-        }
+        BackgroundIndexScheduler.enqueuePhotosSync(
+            context = context,
+            forceFullRebuild = forceFullRebuild,
+            maxPhotosOverride = limit,
+        )
     }
 
     fun runDocumentSync(forceFullRebuild: Boolean) {
-        if (isSyncingDocs || docsProgress?.active == true) return
+        if (docsProgress?.active == true) return
         if (!docContentEnabled) {
             docContentEnabled = true
             repo.putBoolean(SettingsRepository.KEY_INDEX_DOC_CONTENT_ENABLED, true)
         }
-        DocumentContentIndexWorker.schedulePeriodic(context)
-        scope.launch {
-            isSyncingDocs = true
-            try {
-                DocumentContentIndexer.syncDocuments(
-                    context = context,
-                    forceFullRebuild = forceFullRebuild,
-                )
-                reloadHealth()
-            } finally {
-                isSyncingDocs = false
-            }
-        }
+        BackgroundIndexScheduler.enqueueDocumentsSync(
+            context = context,
+            forceFullRebuild = forceFullRebuild,
+        )
     }
 
     LaunchedEffect(Unit) {
@@ -239,17 +255,21 @@ fun IndexControlScreen(onBack: () -> Unit) {
     }
 
     // Refresh counts automatically whenever a background or foreground sync completes
-    LaunchedEffect(filesProgress?.active, docsProgress?.active, photosProgress?.active) {
-        if (filesProgress?.active == false || docsProgress?.active == false || photosProgress?.active == false) {
+    LaunchedEffect(filesProgress?.active, docsProgress?.active, photosProgress?.active, hasActiveBackgroundJob) {
+        if (!hasActiveBackgroundJob) {
+            rebuildingDomainId = null
+        }
+        if (filesProgress?.active == false || docsProgress?.active == false || photosProgress?.active == false || !hasActiveBackgroundJob) {
             reloadHealth()
         }
     }
 
-    // Re-check All Files Access & index counts when returning from Android Settings
+    // Re-check All Files Access, notification permission & index counts when returning from Android Settings
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
                 hasAllFilesAccess = PermissionUtils.hasManageExternalStoragePermission(context)
+                hasNotificationPermission = IndexNotificationManager.canPostNotifications(context)
                 scope.launch { reloadHealth() }
             }
         }
@@ -292,7 +312,7 @@ fun IndexControlScreen(onBack: () -> Unit) {
                     }
                 },
                 actions = {
-                    if (isSyncingAll) {
+                    if (hasActiveBackgroundJob || activeHeaderProgress != null) {
                         Box(
                             modifier = Modifier.padding(end = 16.dp),
                             contentAlignment = Alignment.Center,
@@ -308,15 +328,7 @@ fun IndexControlScreen(onBack: () -> Unit) {
                             iconRes = R.drawable.rounded_sync_24,
                             onClick = {
                                 HapticUtil.performVirtualKeyHaptic(view)
-                                scope.launch {
-                                    isSyncingAll = true
-                                    try {
-                                        SearchIndex.deltaSyncAll(context)
-                                        reloadHealth()
-                                    } finally {
-                                        isSyncingAll = false
-                                    }
-                                }
+                                BackgroundIndexScheduler.enqueueFullDelta(context)
                             },
                             modifier = Modifier.padding(end = 12.dp),
                         )
@@ -340,8 +352,8 @@ fun IndexControlScreen(onBack: () -> Unit) {
         ) {
             Spacer(modifier = Modifier.height(6.dp))
 
-            // Live syncing header banner whenever Files, Docs, or Photos are indexing
-            if (activeHeaderProgress != null) {
+            // Live syncing header banner whenever Files, Docs, Photos, or Background Worker are indexing
+            if (activeHeaderProgress != null || hasActiveBackgroundJob) {
                 Surface(
                     shape = RoundedCornerShape(20.dp),
                     color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.72f),
@@ -356,25 +368,62 @@ fun IndexControlScreen(onBack: () -> Unit) {
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         Row(
+                            modifier = Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
                         ) {
-                            CircularProgressIndicator(
-                                modifier = Modifier.size(16.dp),
-                                strokeWidth = 2.dp,
-                                color = MaterialTheme.colorScheme.onSecondaryContainer,
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                modifier = Modifier.weight(1f),
+                            ) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(16.dp),
+                                    strokeWidth = 2.dp,
+                                    color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                )
+                                Text(
+                                    text = when (activeHeaderProgress?.domainId) {
+                                        IndexProgressBus.DOMAIN_PHOTOS -> "Syncing Photo Semantic Index"
+                                        IndexProgressBus.DOMAIN_DOCUMENTS -> "Indexing Whole-Device Documents"
+                                        IndexProgressBus.DOMAIN_FILES -> "Syncing Files & Media"
+                                        else -> "Background Indexing Running"
+                                    },
+                                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                                    color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                            if (hasActiveBackgroundJob) {
+                                TextButton(
+                                    onClick = {
+                                        HapticUtil.performVirtualKeyHaptic(view)
+                                        BackgroundIndexScheduler.cancelActiveSyncs(context)
+                                    },
+                                ) {
+                                    Text(
+                                        text = "Cancel",
+                                        color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                    )
+                                }
+                            }
+                        }
+                        if (activeHeaderProgress != null) {
+                            DomainLiveProgressBar(progress = activeHeaderProgress)
+                        } else {
+                            LinearProgressIndicator(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(6.dp)
+                                    .clip(CircleShape),
                             )
                             Text(
-                                text = when (activeHeaderProgress.domainId) {
-                                    IndexProgressBus.DOMAIN_PHOTOS -> "Syncing Photo Semantic Index"
-                                    IndexProgressBus.DOMAIN_DOCUMENTS -> "Indexing Whole-Device Documents"
-                                    else -> "Syncing Files & Media"
-                                },
-                                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
-                                color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                text = "Continues in the background if you leave this screen",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.85f),
                             )
                         }
-                        DomainLiveProgressBar(progress = activeHeaderProgress)
                     }
                 }
             }
@@ -409,6 +458,78 @@ fun IndexControlScreen(onBack: () -> Unit) {
                 )
             }
 
+            // Background Indexing & Auto-Index Schedule
+            KomorebiSectionHeader(
+                title = "Background & Auto-Index",
+                trailingText = autoIndexInterval.label,
+            )
+
+            RoundedCardContainer {
+                IconToggleItem(
+                    iconRes = R.drawable.rounded_notifications_24,
+                    title = "Indexing Progress Notifications",
+                    description = "Show live progress and completion updates while indexing runs in the background",
+                    isChecked = indexNotificationsEnabled,
+                    onCheckedChange = { enabled ->
+                        indexNotificationsEnabled = enabled
+                        repo.setIndexNotificationsEnabled(enabled)
+                        if (enabled) {
+                            IndexNotificationManager.createNotificationChannel(context)
+                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                                !IndexNotificationManager.canPostNotifications(context)
+                            ) {
+                                notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                            }
+                        } else {
+                            IndexNotificationManager.cancelProgressNotification(context)
+                        }
+                    },
+                )
+
+                if (indexNotificationsEnabled && !hasNotificationPermission &&
+                    Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
+                ) {
+                    Surface(
+                        color = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.72f),
+                        shape = RoundedCornerShape(4.dp),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                        ) {
+                            Text(
+                                text = "Allow notifications to see live indexing progress",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onTertiaryContainer,
+                                modifier = Modifier.weight(1f).padding(end = 10.dp),
+                            )
+                            FilledTonalButton(
+                                onClick = {
+                                    HapticUtil.performVirtualKeyHaptic(view)
+                                    notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                                },
+                            ) {
+                                Text("Allow")
+                            }
+                        }
+                    }
+                }
+
+                AutoIndexScheduleCard(
+                    selectedInterval = autoIndexInterval,
+                    lastAutoRunMs = lastAutoRunMs,
+                    onSelectInterval = { interval ->
+                        HapticUtil.performVirtualKeyHaptic(view)
+                        autoIndexInterval = interval
+                        BackgroundIndexScheduler.setInterval(context, interval)
+                    },
+                )
+            }
+
             // Dedicated Photo Semantic Search Card
             KomorebiSectionHeader(
                 title = "Photo Semantic Search",
@@ -427,7 +548,7 @@ fun IndexControlScreen(onBack: () -> Unit) {
                     onLimitInputChange = { raw ->
                         photoLimitInput = raw.filter { it.isDigit() }.take(7)
                     },
-                    isSyncing = isSyncingPhotos || photosProgress?.active == true,
+                    isSyncing = photosProgress?.active == true,
                     liveProgress = photosProgress,
                     onSync = {
                         HapticUtil.performVirtualKeyHaptic(view)
@@ -439,7 +560,7 @@ fun IndexControlScreen(onBack: () -> Unit) {
                     },
                     onClear = {
                         HapticUtil.performVirtualKeyHaptic(view)
-                        if (isSyncingPhotos || photosProgress?.active == true) return@PhotoSemanticControlCard
+                        if (photosProgress?.active == true) return@PhotoSemanticControlCard
                         scope.launch {
                             PhotoSemanticEngine.clearIndex(context)
                             reloadHealth()
@@ -506,15 +627,8 @@ fun IndexControlScreen(onBack: () -> Unit) {
                                     runDocumentSync(forceFullRebuild = true)
                                     return@DomainHealthCard
                                 }
-                                scope.launch {
-                                    rebuildingDomainId = domain.id
-                                    try {
-                                        SearchIndex.rebuildDomain(context, domain.id)
-                                        reloadHealth()
-                                    } finally {
-                                        rebuildingDomainId = null
-                                    }
-                                }
+                                rebuildingDomainId = domain.id
+                                BackgroundIndexScheduler.enqueueDomainRebuild(context, domain.id)
                             },
                         )
                     }
@@ -620,7 +734,7 @@ fun IndexControlScreen(onBack: () -> Unit) {
                                     HapticUtil.performVirtualKeyHaptic(view)
                                     runDocumentSync(forceFullRebuild = false)
                                 },
-                                enabled = !isSyncingDocs && docsProgress?.active != true,
+                                enabled = docsProgress?.active != true,
                                 modifier = Modifier.weight(1f),
                             ) {
                                 Icon(
@@ -637,7 +751,7 @@ fun IndexControlScreen(onBack: () -> Unit) {
                                     HapticUtil.performVirtualKeyHaptic(view)
                                     runDocumentSync(forceFullRebuild = true)
                                 },
-                                enabled = !isSyncingDocs && docsProgress?.active != true,
+                                enabled = docsProgress?.active != true,
                             ) {
                                 Icon(
                                     painter = painterResource(id = R.drawable.rounded_refresh_24),
@@ -663,17 +777,8 @@ fun IndexControlScreen(onBack: () -> Unit) {
                     onCheckedChange = { enabled ->
                         skipNoisyFolders = enabled
                         repo.putBoolean(SettingsRepository.KEY_INDEX_SKIP_NOISY_FOLDERS, enabled)
-                        scope.launch {
-                            rebuildingDomainId = SearchIndex.DOMAIN_FILES
-                            try {
-                                withContext(Dispatchers.IO) {
-                                    FileSearchUtil.syncMediaStoreDelta(context, forceFullRebuild = true)
-                                }
-                                reloadHealth()
-                            } finally {
-                                rebuildingDomainId = null
-                            }
-                        }
+                        rebuildingDomainId = SearchIndex.DOMAIN_FILES
+                        BackgroundIndexScheduler.enqueueDomainRebuild(context, SearchIndex.DOMAIN_FILES)
                     },
                 )
             }
@@ -707,10 +812,8 @@ fun IndexControlScreen(onBack: () -> Unit) {
                                 SettingsRepository.KEY_INDEX_INCLUDED_FOLDERS,
                                 FileSearchUtil.serializeFolderList(updated),
                             )
-                            scope.launch {
-                                SearchIndex.rebuildDomain(context, SearchIndex.DOMAIN_FILES)
-                                reloadHealth()
-                            }
+                            rebuildingDomainId = SearchIndex.DOMAIN_FILES
+                            BackgroundIndexScheduler.enqueueDomainRebuild(context, SearchIndex.DOMAIN_FILES)
                         }
                     },
                     onRemoveFolder = { folder ->
@@ -720,10 +823,8 @@ fun IndexControlScreen(onBack: () -> Unit) {
                             SettingsRepository.KEY_INDEX_INCLUDED_FOLDERS,
                             FileSearchUtil.serializeFolderList(updated),
                         )
-                        scope.launch {
-                            SearchIndex.rebuildDomain(context, SearchIndex.DOMAIN_FILES)
-                            reloadHealth()
-                        }
+                        rebuildingDomainId = SearchIndex.DOMAIN_FILES
+                        BackgroundIndexScheduler.enqueueDomainRebuild(context, SearchIndex.DOMAIN_FILES)
                     },
                 )
 
@@ -746,10 +847,8 @@ fun IndexControlScreen(onBack: () -> Unit) {
                                 SettingsRepository.KEY_INDEX_EXCLUDED_FOLDERS,
                                 FileSearchUtil.serializeFolderList(updated),
                             )
-                            scope.launch {
-                                SearchIndex.rebuildDomain(context, SearchIndex.DOMAIN_FILES)
-                                reloadHealth()
-                            }
+                            rebuildingDomainId = SearchIndex.DOMAIN_FILES
+                            BackgroundIndexScheduler.enqueueDomainRebuild(context, SearchIndex.DOMAIN_FILES)
                         }
                     },
                     onRemoveFolder = { folder ->
@@ -759,10 +858,8 @@ fun IndexControlScreen(onBack: () -> Unit) {
                             SettingsRepository.KEY_INDEX_EXCLUDED_FOLDERS,
                             FileSearchUtil.serializeFolderList(updated),
                         )
-                        scope.launch {
-                            SearchIndex.rebuildDomain(context, SearchIndex.DOMAIN_FILES)
-                            reloadHealth()
-                        }
+                        rebuildingDomainId = SearchIndex.DOMAIN_FILES
+                        BackgroundIndexScheduler.enqueueDomainRebuild(context, SearchIndex.DOMAIN_FILES)
                     },
                 )
             }
@@ -1246,6 +1343,78 @@ private fun FolderChipsCard(
                             label = { Text(text = "+ $suggestion") },
                         )
                     }
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun AutoIndexScheduleCard(
+    selectedInterval: AutoIndexInterval,
+    lastAutoRunMs: Long,
+    onSelectInterval: (AutoIndexInterval) -> Unit,
+) {
+    Surface(
+        color = pixelSettingsCardColor(),
+        shape = RoundedCornerShape(4.dp),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 14.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                KomorebiIconBadge(
+                    iconRes = R.drawable.rounded_schedule_24,
+                    contentDescription = "Auto-Index Schedule",
+                    active = selectedInterval.isEnabled,
+                )
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                ) {
+                    Text(
+                        text = "Auto-Index Interval",
+                        style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold),
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Text(
+                        text = if (selectedInterval.isEnabled) {
+                            val lastPart = if (lastAutoRunMs > 0L) {
+                                " · Last run ${formatRelativeTime(lastAutoRunMs)}"
+                            } else {
+                                ""
+                            }
+                            "Syncs files, documents, and photos in background (${selectedInterval.label.lowercase()})$lastPart"
+                        } else {
+                            "Automatic background indexing is paused; run manually anytime"
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                AutoIndexInterval.entries.forEach { interval ->
+                    FilterChip(
+                        selected = interval == selectedInterval,
+                        onClick = { onSelectInterval(interval) },
+                        label = { Text(text = interval.shortLabel) },
+                    )
                 }
             }
         }

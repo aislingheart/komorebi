@@ -219,6 +219,46 @@ class RaycastCompatibilityAndStoreTest {
     }
 
     @Test
+    fun `analyzer recognizes @komorebi-android as a built-in module`() {
+        val dir = createTempDirectory("komorebi_compat_android_bridge").toFile()
+        try {
+            File(dir, "chats.js").writeText(
+                """
+                const React = require("react");
+                const { List } = require("@raycast/api");
+                const android = require("@komorebi/android");
+                module.exports = function BeeperChats() {
+                  const [rows, setRows] = React.useState([]);
+                  React.useEffect(() => {
+                    android.contentQuery("content://com.beeper.api/chats", { maxRows: 50 })
+                      .then((res) => setRows(res.rows || []));
+                  }, []);
+                  return React.createElement(List, null,
+                    rows.map((r) => React.createElement(List.Item, { key: r.id, title: r.title }))
+                  );
+                };
+                """.trimIndent(),
+            )
+            val ext = InstalledRaycastExtension(
+                id = "beeper-chats",
+                dirPath = dir.absolutePath,
+                manifest = RaycastPackageManifest(
+                    name = "beeper-chats",
+                    title = "Beeper Chats",
+                    commands = listOf(RaycastCommandManifest(name = "chats", title = "Chats")),
+                ),
+            )
+
+            val report = RaycastCompatibilityAnalyzer.analyzeInstalledExtension(ext)
+            assertEquals(AndroidCompatLevel.COMPATIBLE, report.level)
+            assertTrue("Expected no compatibility issues, got: ${report.issues}", report.issues.isEmpty())
+            assertTrue("@komorebi/android" in report.detectedApis)
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
+
+    @Test
     fun `analyzer marks MenuBarExtra extension as PARTIAL`() {
         val dir = createTempDirectory("komorebi_compat_menubar").toFile()
         try {

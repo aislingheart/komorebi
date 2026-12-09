@@ -27,6 +27,7 @@ class AppBootReceiver : BroadcastReceiver() {
             Log.d("AppBootReceiver", "Device rebooted, starting Komorebi services")
             ServiceUtils.startRequiredServices(context)
             runCatching { TasksRepository.rescheduleAll(context) }
+            runCatching { com.aislingheart.komorebi.search.BackgroundIndexScheduler.syncScheduleFromSettings(context) }
         }
     }
 }

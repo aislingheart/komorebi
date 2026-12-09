@@ -6,8 +6,10 @@ import android.os.Bundle
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -56,6 +58,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -80,6 +83,7 @@ import com.aislingheart.komorebi.raycast.RaycastCommandManifest
 import com.aislingheart.komorebi.raycast.RaycastCompatibilityAnalyzer
 import com.aislingheart.komorebi.raycast.RaycastExtensionRepository
 import com.aislingheart.komorebi.raycast.RaycastOAuthManager
+import com.aislingheart.komorebi.raycast.RaycastPermissionRequest
 import com.aislingheart.komorebi.raycast.RaycastRuntimeEngine
 import com.aislingheart.komorebi.raycast.RaycastScreenHost
 import com.aislingheart.komorebi.ui.theme.KomorebiTheme
@@ -210,6 +214,12 @@ private fun ExtensionRunnerScreen(
     val errorState by runtime.errorState.collectAsState()
     val snackbarHostState = remember { SnackbarHostState() }
     var pendingAlert by remember { mutableStateOf<RaycastAlertRequest?>(null) }
+    val pendingPermissionRequest = remember { java.util.concurrent.atomic.AtomicReference<RaycastPermissionRequest?>(null) }
+    val permissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestMultiplePermissions(),
+    ) { grantResults ->
+        pendingPermissionRequest.getAndSet(null)?.deferred?.complete(grantResults)
+    }
     var showPreferences by remember { mutableStateOf(false) }
     var prefsVersion by remember { mutableIntStateOf(0) }
     var inspectingReport by remember { mutableStateOf<CompatibilityReport?>(null) }
@@ -239,6 +249,17 @@ private fun ExtensionRunnerScreen(
     }
     LaunchedEffect(runtime) {
         runtime.alertRequests.collect { req -> pendingAlert = req }
+    }
+    DisposableEffect(runtime) {
+        onDispose {
+            pendingPermissionRequest.getAndSet(null)?.deferred?.complete(emptyMap())
+        }
+    }
+    LaunchedEffect(runtime) {
+        runtime.permissionRequests.collect { req ->
+            pendingPermissionRequest.getAndSet(req)?.deferred?.complete(emptyMap())
+            permissionLauncher.launch(req.permissions.toTypedArray())
+        }
     }
     LaunchedEffect(runtime) {
         runtime.closeRequests.collect { onExit() }

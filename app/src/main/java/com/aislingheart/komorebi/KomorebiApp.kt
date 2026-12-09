@@ -69,15 +69,11 @@ class KomorebiApp : Application() {
             runCatching { com.aislingheart.komorebi.search.UniversalLocalSearch.warmUp(applicationContext) }
                 .onFailure { android.util.Log.e("KomorebiApp", "UniversalLocalSearch warmUp failed", it) }
 
-            runCatching { com.aislingheart.komorebi.search.semantic.PhotoIndexWorker.schedulePeriodic(applicationContext) }
-                .onFailure { android.util.Log.e("KomorebiApp", "PhotoIndexWorker schedule failed", it) }
+            runCatching { com.aislingheart.komorebi.search.IndexNotificationManager.attach(applicationContext) }
+                .onFailure { android.util.Log.e("KomorebiApp", "IndexNotificationManager attach failed", it) }
 
-            runCatching {
-                val repo = com.aislingheart.komorebi.data.repository.SettingsRepository(applicationContext)
-                if (repo.getBoolean(com.aislingheart.komorebi.data.repository.SettingsRepository.KEY_INDEX_DOC_CONTENT_ENABLED, false)) {
-                    com.aislingheart.komorebi.search.DocumentContentIndexWorker.schedulePeriodic(applicationContext)
-                }
-            }.onFailure { android.util.Log.e("KomorebiApp", "DocumentContentIndexWorker schedule failed", it) }
+            runCatching { com.aislingheart.komorebi.search.BackgroundIndexScheduler.syncScheduleFromSettings(applicationContext) }
+                .onFailure { android.util.Log.e("KomorebiApp", "BackgroundIndexScheduler sync failed", it) }
         }
     }
 }

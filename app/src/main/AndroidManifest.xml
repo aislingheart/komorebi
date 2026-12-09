@@ -45,6 +45,7 @@
         android:name="android.permission.INTERACT_ACROSS_USERS_FULL"
         tools:ignore="ProtectedPermissions" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <uses-permission android:name="android.permission.USE_BIOMETRIC" />
@@ -83,6 +84,23 @@
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-permission android:name="moe.shizuku.manager.permission.API_V23" />
     <uses-permission android:name="moe.shizuku.privileged.api.permission.BIND_SHIZUKU_SERVICE" />
+
+    <!-- Extension App Integrations
+         Custom third-party app permissions declared so extensions using `@komorebi/android`
+         can request them generically at runtime via `requestPermissions([...])`.
+         (Standard Contacts, Calendar, and Media permissions are already declared above
+         and are automatically usable through `@komorebi/android`.)
+         To add a new app integration:
+         1. Add its custom <uses-permission android:name="..." /> entry below.
+         2. Add its <package android:name="..." /> entry to the matching
+            "Extension App Integrations" block inside <queries>. -->
+    <!-- Beeper Android (content://com.beeper.api/*) -->
+    <uses-permission android:name="com.beeper.android.permission.READ_PERMISSION" />
+    <uses-permission android:name="com.beeper.android.permission.SEND_PERMISSION" />
+    <!-- Tasker -->
+    <uses-permission android:name="net.dinglisch.android.tasker.PERMISSION_RUN_TASKS" />
+    <!-- Termux -->
+    <uses-permission android:name="com.termux.permission.RUN_COMMAND" />
 
     <permission
         android:name="${applicationId}.permission.EXTERNAL_CONTROL"
@@ -198,6 +216,10 @@
         <package android:name="com.discord" />
         <package android:name="org.telegram.messenger" />
         <package android:name="com.instagram.android" />
+        <!-- Extension App Integrations (keep in sync with <uses-permission> above) -->
+        <package android:name="com.beeper.android" />
+        <package android:name="net.dinglisch.android.tasker" />
+        <package android:name="com.termux" />
     </queries>
 
     <application
@@ -461,6 +483,11 @@
         <property
             android:name="android.app.appfunctions.app_metadata"
             android:resource="@xml/app_metadata" />
+
+        <service
+            android:name="androidx.work.impl.foreground.SystemForegroundService"
+            android:foregroundServiceType="dataSync"
+            tools:node="merge" />
 
         <activity
             android:name=".ui.activities.ExtensionsActivity"

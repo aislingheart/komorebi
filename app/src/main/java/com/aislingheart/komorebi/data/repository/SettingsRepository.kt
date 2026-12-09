@@ -128,6 +128,9 @@ class SettingsRepository(
         const val KEY_INDEX_SKIP_NOISY_FOLDERS = "komorebi_index_skip_noisy_folders"
         const val KEY_INDEX_INCLUDED_FOLDERS = "komorebi_index_included_folders"
         const val KEY_INDEX_EXCLUDED_FOLDERS = "komorebi_index_excluded_folders"
+        const val KEY_INDEX_AUTO_INTERVAL = "komorebi_index_auto_interval"
+        const val KEY_INDEX_NOTIFICATIONS_ENABLED = "komorebi_index_notifications_enabled"
+        const val KEY_INDEX_LAST_AUTO_RUN_MS = "komorebi_index_last_auto_run_ms"
         const val KEY_ZERO_QUERY_NOW_ENABLED = "komorebi_zero_query_now_enabled"
         const val KEY_UNIVERSAL_LOCAL_FTS_ENABLED = "komorebi_universal_local_fts_enabled"
         const val KEY_PHOTO_INDEX_LIMIT = "komorebi_photo_index_limit" // 0 = All photos
@@ -3206,6 +3209,24 @@ class SettingsRepository(
     fun getPhotoIndexLimit(): Int = getInt(KEY_PHOTO_INDEX_LIMIT, 0).coerceAtLeast(0)
 
     fun setPhotoIndexLimit(limit: Int) = putInt(KEY_PHOTO_INDEX_LIMIT, limit.coerceAtLeast(0))
+
+    fun getAutoIndexIntervalKey(): String =
+        getString(KEY_INDEX_AUTO_INTERVAL, "6h") ?: "6h"
+
+    fun setAutoIndexIntervalKey(intervalKey: String) =
+        putString(KEY_INDEX_AUTO_INTERVAL, intervalKey)
+
+    fun isIndexNotificationsEnabled(): Boolean =
+        getBoolean(KEY_INDEX_NOTIFICATIONS_ENABLED, true)
+
+    fun setIndexNotificationsEnabled(enabled: Boolean) =
+        putBoolean(KEY_INDEX_NOTIFICATIONS_ENABLED, enabled)
+
+    fun getLastAutoIndexRunMs(): Long =
+        getLong(KEY_INDEX_LAST_AUTO_RUN_MS, 0L)
+
+    fun setLastAutoIndexRunMs(timestampMs: Long) =
+        putLong(KEY_INDEX_LAST_AUTO_RUN_MS, timestampMs)
 
     fun isPixelSearchResultNotificationsEnabled(): Boolean =
         getBoolean(KEY_PIXEL_SEARCH_RESULT_NOTIFICATIONS, true)

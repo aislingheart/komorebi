@@ -3,13 +3,35 @@
     <clipPath id="squircle">
       <rect x="2" y="2" width="104" height="104" rx="24" ry="24" />
     </clipPath>
-    <radialGradient id="bg-glow" cx="50%" cy="36%" r="68%">
-      <stop offset="0%" stop-color="#17382A" />
-      <stop offset="100%" stop-color="#0E2119" />
+    <radialGradient id="bg-glow" cx="50%" cy="34%" r="68%">
+      <stop offset="0%" stop-color="#1C3F2F" />
+      <stop offset="60%" stop-color="#11281E" />
+      <stop offset="100%" stop-color="#0B1B14" />
+    </radialGradient>
+    <radialGradient id="sun-halo" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#FBD672" stop-opacity="0.42" />
+      <stop offset="55%" stop-color="#F2B93B" stop-opacity="0.14" />
+      <stop offset="100%" stop-color="#F2B93B" stop-opacity="0" />
     </radialGradient>
     <linearGradient id="sun-grad" x1="0%" y1="0%" x2="0%" y2="100%">
-      <stop offset="0%" stop-color="#FBD672" />
-      <stop offset="100%" stop-color="#F2B93B" />
+      <stop offset="0%" stop-color="#FDE28B" />
+      <stop offset="100%" stop-color="#F2B53A" />
+    </linearGradient>
+    <linearGradient id="ray-1" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#FAD46E" stop-opacity="0.94" />
+      <stop offset="100%" stop-color="#D9A33A" stop-opacity="0.34" />
+    </linearGradient>
+    <linearGradient id="ray-2" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#F6CB5D" stop-opacity="0.68" />
+      <stop offset="100%" stop-color="#C89232" stop-opacity="0.18" />
+    </linearGradient>
+    <linearGradient id="ray-3" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#ECBC4E" stop-opacity="0.40" />
+      <stop offset="100%" stop-color="#B07D29" stop-opacity="0.06" />
+    </linearGradient>
+    <linearGradient id="canopy-grad" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#42966E" />
+      <stop offset="100%" stop-color="#2D7554" />
     </linearGradient>
   </defs>
 
@@ -17,22 +39,28 @@
     <!-- Deep forest background -->
     <rect x="2" y="2" width="104" height="104" fill="url(#bg-glow)" />
 
+    <!-- Warm sunlight halo -->
+    <circle cx="54" cy="36" r="26" fill="url(#sun-halo)" />
+
     <!-- Sun -->
-    <circle cx="54" cy="40" r="16" fill="url(#sun-grad)" />
+    <circle cx="54" cy="36" r="12" fill="url(#sun-grad)" />
 
-    <!-- Sunlight rays filtering through the trees -->
-    <path fill="#F6C453" fill-opacity="0.92" d="M42,62 h24 l-2.4,7 h-19.2 Z" />
-    <path fill="#F6C453" fill-opacity="0.6" d="M44.5,73 h19 l-2,6 h-15 Z" />
+    <!-- Perspective sunlight rays flaring downward through the trees -->
+    <path fill="url(#ray-1)" d="M46.2,54.5 h15.6 l2.5,8.2 h-20.6 Z" />
+    <path fill="url(#ray-2)" d="M43.0,65.2 h22.0 l2.5,8.2 h-27.0 Z" />
+    <path fill="url(#ray-3)" d="M39.8,75.9 h28.4 l2.5,8.2 h-33.4 Z" />
 
-    <!-- Tree trunks -->
-    <path fill="#1E4B38" d="M25,48 h7 v40 h-7 Z" />
-    <path fill="#1E4B38" d="M76,48 h7 v40 h-7 Z" />
+    <!-- Left tree canopy (double-lobed organic silhouette) -->
+    <path fill="url(#canopy-grad)" d="M27.5,46 C22.5,46 19.2,50 19.8,55.2 C16.4,57.4 15.6,62.8 18.2,67.5 C20.4,71.4 24.4,73.2 27.5,73.2 C30.6,73.2 34.6,71.4 36.8,67.5 C39.4,62.8 38.6,57.4 35.2,55.2 C35.8,50 32.5,46 27.5,46 Z" />
+    <!-- Left tree trunk & branch -->
+    <path fill="none" stroke="#153526" stroke-width="2.5" stroke-linecap="round" d="M27.5,58.5 V84.5 M27.5,67.5 L23.0,63.0" />
 
-    <!-- Tree canopies -->
-    <path fill="#2E7D5B" d="M28.5,51 C17.5,51 15.5,34 26,28 C36,22 48.5,29.5 48.5,40.5 C48.5,47.5 39,51 28.5,51 Z" />
-    <path fill="#2E7D5B" d="M79.5,51 C90.5,51 92.5,34 82,28 C72,22 59.5,29.5 59.5,40.5 C59.5,47.5 69,51 79.5,51 Z" />
+    <!-- Right tree canopy (mirrored) -->
+    <path fill="url(#canopy-grad)" d="M80.5,46 C85.5,46 88.8,50 88.2,55.2 C91.6,57.4 92.4,62.8 89.8,67.5 C87.6,71.4 83.6,73.2 80.5,73.2 C77.4,73.2 73.4,71.4 71.2,67.5 C68.6,62.8 69.4,57.4 72.8,55.2 C72.2,50 75.5,46 80.5,46 Z" />
+    <!-- Right tree trunk & branch -->
+    <path fill="none" stroke="#153526" stroke-width="2.5" stroke-linecap="round" d="M80.5,58.5 V84.5 M80.5,67.5 L85.0,63.0" />
   </g>
 
   <!-- Subtle outer rim for contrast on dark and light backgrounds -->
-  <rect x="2.75" y="2.75" width="102.5" height="102.5" rx="23.25" ry="23.25" fill="none" stroke="#FFFFFF" stroke-opacity="0.14" stroke-width="1.5" />
+  <rect x="2.75" y="2.75" width="102.5" height="102.5" rx="23.25" ry="23.25" fill="none" stroke="#FFFFFF" stroke-opacity="0.16" stroke-width="1.5" />
 </svg>
