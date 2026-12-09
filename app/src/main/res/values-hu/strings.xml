@@ -41,8 +41,6 @@
     <string name="settings_section_flashlight">Zseblámpa</string>
     <string name="flashlight_options_title">Zseblámpa opciók</string>
     <string name="flashlight_options_desc">Állítsa be a fakulás és egyéb beállításokat</string>
-    <string name="setting_pitch_black_theme_title">Koromsötét téma</string>
-    <string name="setting_pitch_black_theme_desc">Használjon tiszta fekete hátteret sötét módban</string>
     <string name="settings_section_haptic">Haptikus visszajelzés</string>
     <string name="button_remap_section_long_press">Újrakészítés Hosszan megnyomva</string>
     <string name="screen_off">Képernyő kikapcsolva</string>
@@ -933,7 +931,6 @@
         <item>időtúllépés</item>
     </string-array>
     <string name="label_keyboard_always_dark">Mindig sötét téma</string>
-    <string name="label_keyboard_pitch_black">Koromsötét téma</string>
     <string name="label_keyboard_clipboard_enabled">Vágólap előzmények</string>
     <string name="label_keyboard_long_press_symbols">Long press for symbols</string>
     <string name="label_keyboard_accented_characters">Accented characters</string>

@@ -9,6 +9,7 @@ import android.provider.MediaStore
 import android.provider.Settings
 import com.aislingheart.komorebi.R
 import com.aislingheart.komorebi.assistant.tools.AssistantTimeParser
+import com.aislingheart.komorebi.assistant.tools.MediaSessionTool
 import com.aislingheart.komorebi.domain.model.PixelSearchResultItem
 import com.aislingheart.komorebi.search.SearchIndex
 import java.net.URLEncoder
@@ -397,25 +398,20 @@ object LauncherAssistantCommands {
         val match = PLAY_REGEX.matchEntire(query) ?: return null
         val media = match.groupValues[1].trim()
         if (media.isBlank() || media.equals("store", ignoreCase = true)) return null
+        val parsed = MediaSessionTool.parseMediaPlayQuery(media)
+        val subtitle = if (parsed.requestedAppLabel != null) {
+            "Plays immediately in ${parsed.requestedAppLabel}"
+        } else {
+            "Plays immediately in your music app"
+        }
         return action(
             id = "assistant_play_${media.hashCode()}",
             title = "Play $media",
-            subtitle = "Hands the query to your default media app",
+            subtitle = subtitle,
             badge = "Media",
             iconRes = R.drawable.rounded_play_arrow_24,
-        ) {
-            val mediaIntent = Intent("android.media.action.MEDIA_PLAY_FROM_SEARCH").apply {
-                putExtra(SearchManager.QUERY, media)
-            }
-            if (!tryLaunch(context, mediaIntent)) {
-                launch(
-                    context,
-                    Intent(
-                        Intent.ACTION_VIEW,
-                        Uri.parse("https://www.youtube.com/results?search_query=${Uri.encode(media)}"),
-                    ),
-                )
-            }
+        ) { ctx ->
+            MediaSessionTool.playQueryDirectly(ctx, media)
         }
     }
 

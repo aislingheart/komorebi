@@ -12,6 +12,7 @@ package com.aislingheart.komorebi.utils
 import android.content.ContentUris
 import android.content.Context
 import android.net.Uri
+import android.os.Environment
 import android.provider.MediaStore
 import com.aislingheart.komorebi.R
 import com.aislingheart.komorebi.data.local.IndexedFileEntity
@@ -19,9 +20,11 @@ import com.aislingheart.komorebi.data.local.KomorebiDatabase
 import com.aislingheart.komorebi.data.repository.SettingsRepository
 import com.aislingheart.komorebi.domain.model.PixelSearchResultItem
 import com.aislingheart.komorebi.search.DocumentContentIndexer
+import com.aislingheart.komorebi.search.IndexProgressBus
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
+import java.io.File
 import java.util.Locale
 import kotlin.coroutines.coroutineContext
 
@@ -31,6 +34,8 @@ object FileSearchUtil {
         "/android/data/",
         "/android/obb/",
         "/.thumbnails/",
+        "/.git/",
+        "/node_modules/",
         "/whatsapp/media/.statuses/",
         "/whatsapp/media/whatsapp stickers/",
         "/whatsapp/databases/",
@@ -43,6 +48,87 @@ object FileSearchUtil {
         "/lost.dir/",
         "/.nomedia",
     )
+
+    private val PRUNED_DIR_NAMES = setOf(
+        ".thumbnails",
+        ".git",
+        "node_modules",
+        ".cache",
+        ".trash",
+        "cache",
+        "tmp",
+        "temp",
+        "lost.dir",
+    )
+
+    private const val MAX_DISK_WALK_DEPTH = 16
+
+    /**
+     * Generates a stable, deterministic negative ID for files discovered directly via
+     * whole-device filesystem traversal so they never collide with positive MediaStore IDs.
+     */
+    fun syntheticMediaIdForPath(path: String): Long =
+        -(path.lowercase(Locale.ROOT).hashCode().toLong() and 0x7FFFFFFFL) - 1000L
+
+    /**
+     * Fast pre-descent directory pruning check used during whole-device BFS traversal.
+     * Intentionally does NOT filter on [includedFolders] so ancestor directories can be
+     * traversed to reach nested included subdirectories.
+     */
+    fun shouldPruneDirectory(
+        dir: File,
+        skipNoisyFolders: Boolean = true,
+        excludedFolders: Set<String> = emptySet(),
+    ): Boolean {
+        val name = dir.name
+        if (name.startsWith(".")) return true
+
+        val lowerName = name.lowercase(Locale.ROOT)
+        if (skipNoisyFolders && lowerName in PRUNED_DIR_NAMES) return true
+
+        val normalized = "/" + dir.absolutePath.replace('\\', '/').trim('/').lowercase(Locale.ROOT) + "/"
+        for (rawRule in excludedFolders) {
+            val rule = rawRule.replace('\\', '/').trim().trim('/').lowercase(Locale.ROOT)
+            if (rule.isNotEmpty() && normalized.contains("/$rule/")) return true
+        }
+        if (skipNoisyFolders) {
+            for (marker in NOISY_PATH_MARKERS) {
+                if (normalized.contains(marker)) return true
+            }
+        }
+        return false
+    }
+
+    internal fun buildEntityFromDiskFile(file: File): IndexedFileEntity {
+        val path = file.absolutePath
+        val name = file.name
+        val resolvedMime = getMimeTypeFromExtension(name)
+        val isImage = resolvedMime.startsWith("image/", ignoreCase = true)
+        val isVideo = resolvedMime.startsWith("video/", ignoreCase = true)
+        val isAudio = resolvedMime.startsWith("audio/", ignoreCase = true)
+        val isGif = resolvedMime.equals("image/gif", ignoreCase = true) ||
+            name.endsWith(".gif", ignoreCase = true)
+        val isMedia = isImage || isVideo || isGif
+        val stem = name.substringBeforeLast(".").ifBlank { name }
+        val parentFolder = extractParentFolder(path)
+        return IndexedFileEntity(
+            mediaId = syntheticMediaIdForPath(path),
+            uriString = Uri.fromFile(file).toString(),
+            displayName = name,
+            stem = stem,
+            parentFolder = parentFolder,
+            mimeType = resolvedMime,
+            sizeBytes = file.length(),
+            dateModified = (file.lastModified() / 1000L).coerceAtLeast(0L),
+            isMedia = isMedia,
+            isImage = isImage,
+            isGif = isGif,
+            isVideo = isVideo,
+            isAudio = isAudio,
+            path = path,
+            iconRes = getIconForMimeType(resolvedMime, name),
+        )
+    }
 
     data class FileSearchResults(
         val mediaItems: List<PixelSearchResultItem.FileItem> = emptyList(),
@@ -133,8 +219,10 @@ object FileSearchUtil {
     }
 
     /**
-     * Incrementally synchronizes MediaStore.Files into Room FTS4 (`indexed_files` + `indexed_files_fts`),
-     * respecting noisy-folder & user include/exclude folder preferences.
+     * Incrementally synchronizes MediaStore.Files AND (when All Files Access is granted)
+     * whole-device external storage into Room FTS4 (`indexed_files` + `indexed_files_fts`),
+     * respecting noisy-folder & user include/exclude folder preferences while emitting live
+     * progress updates to [IndexProgressBus].
      */
     suspend fun syncMediaStoreDelta(
         context: Context,
@@ -149,124 +237,250 @@ object FileSearchUtil {
         val includedFolders = parseFolderList(repo.getString(SettingsRepository.KEY_INDEX_INCLUDED_FOLDERS, ""))
 
         val dao = KomorebiDatabase.getInstance(appContext).fileDao()
-        if (forceFullRebuild) {
-            dao.clearAll()
-        }
+        IndexProgressBus.start(IndexProgressBus.DOMAIN_FILES, 0, "Scanning storage…")
 
-        val lastMaxDate = if (forceFullRebuild) null else dao.maxDateModified()
-        val isIncremental = lastMaxDate != null && lastMaxDate > 0L
-
-        val resolver = appContext.contentResolver
-        val projection = arrayOf(
-            MediaStore.Files.FileColumns._ID,
-            MediaStore.Files.FileColumns.DISPLAY_NAME,
-            MediaStore.Files.FileColumns.MIME_TYPE,
-            MediaStore.Files.FileColumns.SIZE,
-            MediaStore.Files.FileColumns.DATE_MODIFIED,
-            MediaStore.Files.FileColumns.MEDIA_TYPE,
-            MediaStore.MediaColumns.DATA,
-        )
-        val baseSelection =
-            "${MediaStore.Files.FileColumns.SIZE} > 0 AND " +
-                "${MediaStore.Files.FileColumns.DISPLAY_NAME} NOT LIKE '.%'"
-        val selection = if (isIncremental) {
-            "$baseSelection AND ${MediaStore.Files.FileColumns.DATE_MODIFIED} >= ?"
-        } else {
-            baseSelection
-        }
-        val selectionArgs = if (isIncremental) {
-            arrayOf((lastMaxDate - 2L).coerceAtLeast(0L).toString())
-        } else {
-            null
-        }
-        val sortOrder = "${MediaStore.Files.FileColumns.DATE_MODIFIED} DESC"
-        val queryUri = MediaStore.Files.getContentUri("external")
-
-        val batch = ArrayList<IndexedFileEntity>(500)
-        val seenIds = if (!isIncremental) HashSet<Long>(2048) else null
         var scannedRows = 0
         var upsertedRows = 0
         var prunedRows = 0
+        var isIncremental = false
+        var finalStatus = "Sync complete"
 
         try {
-            resolver.query(
-                queryUri,
-                projection,
-                selection,
-                selectionArgs,
-                sortOrder,
-            )?.use { cursor ->
-                val idCol = cursor.getColumnIndexOrThrow(MediaStore.Files.FileColumns._ID)
-                val nameCol = cursor.getColumnIndexOrThrow(MediaStore.Files.FileColumns.DISPLAY_NAME)
-                val mimeCol = cursor.getColumnIndexOrThrow(MediaStore.Files.FileColumns.MIME_TYPE)
-                val sizeCol = cursor.getColumnIndexOrThrow(MediaStore.Files.FileColumns.SIZE)
-                val dateCol = cursor.getColumnIndexOrThrow(MediaStore.Files.FileColumns.DATE_MODIFIED)
-                val mediaTypeCol = cursor.getColumnIndexOrThrow(MediaStore.Files.FileColumns.MEDIA_TYPE)
-                val dataCol = cursor.getColumnIndex(MediaStore.MediaColumns.DATA)
+            if (forceFullRebuild) {
+                dao.clearAll()
+            }
 
-                while (cursor.moveToNext() && scannedRows < maxRows) {
-                    if ((scannedRows and 0xFF) == 0) {
-                        coroutineContext.ensureActive()
+            val lastMaxDate = if (forceFullRebuild) null else dao.maxDateModified()
+            isIncremental = lastMaxDate != null && lastMaxDate > 0L
+
+            val resolver = appContext.contentResolver
+            val projection = arrayOf(
+                MediaStore.Files.FileColumns._ID,
+                MediaStore.Files.FileColumns.DISPLAY_NAME,
+                MediaStore.Files.FileColumns.MIME_TYPE,
+                MediaStore.Files.FileColumns.SIZE,
+                MediaStore.Files.FileColumns.DATE_MODIFIED,
+                MediaStore.Files.FileColumns.MEDIA_TYPE,
+                MediaStore.MediaColumns.DATA,
+            )
+            val baseSelection =
+                "${MediaStore.Files.FileColumns.SIZE} > 0 AND " +
+                    "${MediaStore.Files.FileColumns.DISPLAY_NAME} NOT LIKE '.%'"
+            val selection = if (isIncremental) {
+                "$baseSelection AND ${MediaStore.Files.FileColumns.DATE_MODIFIED} >= ?"
+            } else {
+                baseSelection
+            }
+            val selectionArgs = if (isIncremental) {
+                arrayOf((lastMaxDate!! - 2L).coerceAtLeast(0L).toString())
+            } else {
+                null
+            }
+            val sortOrder = "${MediaStore.Files.FileColumns.DATE_MODIFIED} DESC"
+            val queryUri = MediaStore.Files.getContentUri("external")
+
+            val batch = ArrayList<IndexedFileEntity>(500)
+            val seenIds = if (!isIncremental) HashSet<Long>(4096) else null
+            val seenPaths = HashSet<String>(4096)
+
+            try {
+                resolver.query(
+                    queryUri,
+                    projection,
+                    selection,
+                    selectionArgs,
+                    sortOrder,
+                )?.use { cursor ->
+                    val idCol = cursor.getColumnIndexOrThrow(MediaStore.Files.FileColumns._ID)
+                    val nameCol = cursor.getColumnIndexOrThrow(MediaStore.Files.FileColumns.DISPLAY_NAME)
+                    val mimeCol = cursor.getColumnIndexOrThrow(MediaStore.Files.FileColumns.MIME_TYPE)
+                    val sizeCol = cursor.getColumnIndexOrThrow(MediaStore.Files.FileColumns.SIZE)
+                    val dateCol = cursor.getColumnIndexOrThrow(MediaStore.Files.FileColumns.DATE_MODIFIED)
+                    val mediaTypeCol = cursor.getColumnIndexOrThrow(MediaStore.Files.FileColumns.MEDIA_TYPE)
+                    val dataCol = cursor.getColumnIndex(MediaStore.MediaColumns.DATA)
+                    val mediaStoreTotal = cursor.count.coerceAtMost(maxRows)
+
+                    if (mediaStoreTotal > 0) {
+                        IndexProgressBus.update(
+                            IndexProgressBus.DOMAIN_FILES,
+                            0,
+                            mediaStoreTotal,
+                            "Indexing MediaStore…",
+                        )
                     }
-                    scannedRows++
-                    val name = cursor.getString(nameCol) ?: continue
-                    if (name.startsWith(".") || name.contains(".thumbnails", ignoreCase = true)) continue
-                    val path = if (dataCol != -1) cursor.getString(dataCol) else null
-                    if (isPathExcluded(path, skipNoisy, excludedFolders, includedFolders)) continue
 
-                    val id = cursor.getLong(idCol)
-                    seenIds?.add(id)
+                    while (cursor.moveToNext() && scannedRows < maxRows) {
+                        if ((scannedRows and 0xFF) == 0) {
+                            coroutineContext.ensureActive()
+                        }
+                        scannedRows++
+                        val name = cursor.getString(nameCol) ?: continue
+                        if (name.startsWith(".") || name.contains(".thumbnails", ignoreCase = true)) continue
+                        val path = if (dataCol != -1) cursor.getString(dataCol) else null
+                        if (isPathExcluded(path, skipNoisy, excludedFolders, includedFolders)) continue
 
-                    val resolvedMime = cursor.getString(mimeCol) ?: getMimeTypeFromExtension(name)
-                    val size = cursor.getLong(sizeCol)
-                    val date = cursor.getLong(dateCol)
-                    val mediaType = cursor.getInt(mediaTypeCol)
+                        val id = cursor.getLong(idCol)
+                        seenIds?.add(id)
+                        if (!path.isNullOrBlank()) {
+                            seenPaths.add(path.lowercase(Locale.ROOT))
+                        }
 
-                    val isImage = mediaType == MediaStore.Files.FileColumns.MEDIA_TYPE_IMAGE ||
-                        resolvedMime.startsWith("image/", ignoreCase = true)
-                    val isVideo = mediaType == MediaStore.Files.FileColumns.MEDIA_TYPE_VIDEO ||
-                        resolvedMime.startsWith("video/", ignoreCase = true)
-                    val isAudio = mediaType == MediaStore.Files.FileColumns.MEDIA_TYPE_AUDIO ||
-                        resolvedMime.startsWith("audio/", ignoreCase = true)
-                    val isGif = resolvedMime.equals("image/gif", ignoreCase = true) ||
-                        name.endsWith(".gif", ignoreCase = true)
-                    val isMedia = isImage || isVideo || isGif
+                        val resolvedMime = cursor.getString(mimeCol) ?: getMimeTypeFromExtension(name)
+                        val size = cursor.getLong(sizeCol)
+                        val date = cursor.getLong(dateCol)
+                        val mediaType = cursor.getInt(mediaTypeCol)
 
-                    val contentUri = when {
-                        isImage -> ContentUris.withAppendedId(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, id)
-                        isVideo -> ContentUris.withAppendedId(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, id)
-                        isAudio -> ContentUris.withAppendedId(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, id)
-                        else -> ContentUris.withAppendedId(queryUri, id)
+                        val isImage = mediaType == MediaStore.Files.FileColumns.MEDIA_TYPE_IMAGE ||
+                            resolvedMime.startsWith("image/", ignoreCase = true)
+                        val isVideo = mediaType == MediaStore.Files.FileColumns.MEDIA_TYPE_VIDEO ||
+                            resolvedMime.startsWith("video/", ignoreCase = true)
+                        val isAudio = mediaType == MediaStore.Files.FileColumns.MEDIA_TYPE_AUDIO ||
+                            resolvedMime.startsWith("audio/", ignoreCase = true)
+                        val isGif = resolvedMime.equals("image/gif", ignoreCase = true) ||
+                            name.endsWith(".gif", ignoreCase = true)
+                        val isMedia = isImage || isVideo || isGif
+
+                        val contentUri = when {
+                            isImage -> ContentUris.withAppendedId(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, id)
+                            isVideo -> ContentUris.withAppendedId(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, id)
+                            isAudio -> ContentUris.withAppendedId(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, id)
+                            else -> ContentUris.withAppendedId(queryUri, id)
+                        }
+                        val stem = name.substringBeforeLast(".").ifBlank { name }
+                        val parentFolder = extractParentFolder(path)
+
+                        batch.add(
+                            IndexedFileEntity(
+                                mediaId = id,
+                                uriString = contentUri.toString(),
+                                displayName = name,
+                                stem = stem,
+                                parentFolder = parentFolder,
+                                mimeType = resolvedMime,
+                                sizeBytes = size,
+                                dateModified = date,
+                                isMedia = isMedia,
+                                isImage = isImage,
+                                isGif = isGif,
+                                isVideo = isVideo,
+                                isAudio = isAudio,
+                                path = path,
+                                iconRes = getIconForMimeType(resolvedMime, name),
+                            ),
+                        )
+                        if (batch.size >= 500) {
+                            dao.upsertAll(batch)
+                            upsertedRows += batch.size
+                            batch.clear()
+                        }
+                        if (scannedRows % 100 == 0 || scannedRows == mediaStoreTotal) {
+                            IndexProgressBus.update(
+                                IndexProgressBus.DOMAIN_FILES,
+                                scannedRows,
+                                mediaStoreTotal,
+                                name,
+                            )
+                        }
                     }
-                    val stem = name.substringBeforeLast(".").ifBlank { name }
-                    val parentFolder = extractParentFolder(path)
+                }
+            } catch (e: SecurityException) {
+                android.util.Log.w("FileSearchUtil", "MediaStore permission missing during delta sync: ${e.message}")
+            } catch (e: Exception) {
+                android.util.Log.e("FileSearchUtil", "Error during MediaStore FTS4 delta sync", e)
+            }
 
-                    batch.add(
-                        IndexedFileEntity(
-                            mediaId = id,
-                            uriString = contentUri.toString(),
-                            displayName = name,
-                            stem = stem,
-                            parentFolder = parentFolder,
-                            mimeType = resolvedMime,
-                            sizeBytes = size,
-                            dateModified = date,
-                            isMedia = isMedia,
-                            isImage = isImage,
-                            isGif = isGif,
-                            isVideo = isVideo,
-                            isAudio = isAudio,
-                            path = path,
-                            iconRes = getIconForMimeType(resolvedMime, name),
-                        ),
+            // Whole-device external storage walk when All Files Access is granted so
+            // non-media documents (.pdf, .md, .txt, .docx, .json, etc.) skipped by Android 11+
+            // MediaStore are still discovered and indexed into Room FTS4.
+            if (PermissionUtils.hasManageExternalStoragePermission(appContext) && scannedRows < maxRows) {
+                val rootDir = runCatching { Environment.getExternalStorageDirectory() }.getOrNull()
+                if (rootDir != null && rootDir.exists() && rootDir.isDirectory && rootDir.canRead()) {
+                    val existingDocPaths = if (isIncremental) {
+                        runCatching {
+                            dao.recent(includeMedia = 0, includeDocs = 1, limit = 20_000)
+                                .mapNotNull { it.path?.lowercase(Locale.ROOT) }
+                                .toHashSet()
+                        }.getOrDefault(HashSet())
+                    } else {
+                        emptySet()
+                    }
+                    val incrementalCutoffSec = (lastMaxDate ?: 0L) - 2L
+
+                    IndexProgressBus.update(
+                        IndexProgressBus.DOMAIN_FILES,
+                        0,
+                        0,
+                        "Scanning device storage folders…",
                     )
-                    if (batch.size >= 500) {
-                        dao.upsertAll(batch)
-                        upsertedRows += batch.size
-                        batch.clear()
+
+                    val queue = ArrayDeque<Pair<File, Int>>()
+                    queue.addLast(rootDir to 0)
+                    var diskScanned = 0
+
+                    while (queue.isNotEmpty() && scannedRows < maxRows) {
+                        val (dir, depth) = queue.removeFirst()
+                        if ((diskScanned and 0x7F) == 0) {
+                            coroutineContext.ensureActive()
+                        }
+                        val children = runCatching { dir.listFiles() }.getOrNull() ?: continue
+                        for (child in children) {
+                            if (scannedRows >= maxRows) break
+                            val childName = child.name
+                            if (childName.startsWith(".")) continue
+                            if (child.isDirectory) {
+                                if (depth < MAX_DISK_WALK_DEPTH &&
+                                    !shouldPruneDirectory(child, skipNoisy, excludedFolders)
+                                ) {
+                                    queue.addLast(child to (depth + 1))
+                                }
+                                continue
+                            }
+                            if (!child.isFile) continue
+                            val size = child.length()
+                            if (size <= 0L) continue
+
+                            val childPath = child.absolutePath
+                            val normalizedPath = childPath.lowercase(Locale.ROOT)
+                            if (normalizedPath in seenPaths) continue
+                            if (isPathExcluded(childPath, skipNoisy, excludedFolders, includedFolders)) continue
+
+                            diskScanned++
+                            scannedRows++
+
+                            val entity = buildEntityFromDiskFile(child)
+                            val shouldUpsert = if (!isIncremental) {
+                                true
+                            } else if (!entity.isMedia) {
+                                normalizedPath !in existingDocPaths || entity.dateModified >= incrementalCutoffSec
+                            } else {
+                                entity.dateModified >= incrementalCutoffSec
+                            }
+
+                            seenIds?.add(entity.mediaId)
+                            seenPaths.add(normalizedPath)
+
+                            if (shouldUpsert) {
+                                batch.add(entity)
+                                if (batch.size >= 500) {
+                                    dao.upsertAll(batch)
+                                    upsertedRows += batch.size
+                                    batch.clear()
+                                }
+                            }
+
+                            if (diskScanned % 100 == 0) {
+                                IndexProgressBus.update(
+                                    IndexProgressBus.DOMAIN_FILES,
+                                    diskScanned,
+                                    0,
+                                    "Scanning storage · ${entity.parentFolder.ifBlank { childName }}",
+                                )
+                            }
+                        }
                     }
                 }
             }
+
             if (batch.isNotEmpty()) {
                 dao.upsertAll(batch)
                 upsertedRows += batch.size
@@ -282,10 +496,15 @@ object FileSearchUtil {
                     }
                 }
             }
-        } catch (e: SecurityException) {
-            android.util.Log.w("FileSearchUtil", "MediaStore permission missing during delta sync: ${e.message}")
-        } catch (e: Exception) {
-            android.util.Log.e("FileSearchUtil", "Error during MediaStore FTS4 delta sync", e)
+            finalStatus = "Indexed $upsertedRows files"
+        } finally {
+            val doneCount = upsertedRows.coerceAtLeast(scannedRows)
+            IndexProgressBus.finish(
+                domainId = IndexProgressBus.DOMAIN_FILES,
+                processed = doneCount,
+                total = doneCount,
+                statusText = finalStatus,
+            )
         }
 
         val total = runCatching { dao.countAll() }.getOrDefault(0)
@@ -835,17 +1054,29 @@ object FileSearchUtil {
         return if (index == 0) "$bytes B" else java.text.DecimalFormat("#,##0.0").format(formatted) + " " + units[index]
     }
 
-    private fun getMimeTypeFromExtension(name: String): String {
-        val ext = name.substringAfterLast(".", "").lowercase()
-        return android.webkit.MimeTypeMap.getSingleton().getMimeTypeFromExtension(ext)
+    fun getMimeTypeFromExtension(name: String): String {
+        val ext = name.substringAfterLast(".", "").lowercase(Locale.ROOT)
+        return runCatching {
+            android.webkit.MimeTypeMap.getSingleton().getMimeTypeFromExtension(ext)
+        }.getOrNull()
             ?: when (ext) {
                 "apk" -> "application/vnd.android.package-archive"
                 "pdf" -> "application/pdf"
+                "docx" -> "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+                "pptx" -> "application/vnd.openxmlformats-officedocument.presentationml.presentation"
+                "xlsx" -> "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+                "odt" -> "application/vnd.oasis.opendocument.text"
                 "zip" -> "application/zip"
                 "rar" -> "application/x-rar-compressed"
                 "7z" -> "application/x-7z-compressed"
                 "json" -> "application/json"
-                "txt" -> "text/plain"
+                "xml" -> "application/xml"
+                "yaml", "yml" -> "text/yaml"
+                "html", "htm" -> "text/html"
+                "rtf" -> "application/rtf"
+                "txt", "log", "ini", "toml", "conf", "cfg", "org", "rst", "tex",
+                "kt", "java", "py", "js", "ts", "sh", "sql",
+                -> "text/plain"
                 "md", "markdown" -> "text/markdown"
                 "csv" -> "text/csv"
                 else -> "application/octet-stream"

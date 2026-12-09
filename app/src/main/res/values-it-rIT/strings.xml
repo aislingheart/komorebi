@@ -45,8 +45,6 @@
     <string name="settings_section_flashlight">Torcia</string>
     <string name="flashlight_options_title">Impostazioni torcia</string>
     <string name="flashlight_options_desc">Regola la dissolvenza e altre impostazioni</string>
-    <string name="setting_pitch_black_theme_title">Tema nero assoluto</string>
-    <string name="setting_pitch_black_theme_desc">Utilizza lo sfondo nero puro in modalità scura</string>
     <string name="settings_section_haptic">Feedback aptico</string>
     <string name="button_remap_section_long_press">Riassegna pressione prolungata</string>
     <string name="screen_off">Schermo spento</string>
@@ -1012,7 +1010,6 @@
         <item>timeout</item>
     </string-array>
     <string name="label_keyboard_always_dark">Tema scuro sempre attivo</string>
-    <string name="label_keyboard_pitch_black">Tema nero assoluto</string>
     <string name="label_keyboard_clipboard_enabled">Cronologia degli appunti</string>
     <string name="label_keyboard_long_press_symbols">Pressione prolungata per i simboli</string>
     <string name="label_keyboard_accented_characters">Caratteri accentati</string>

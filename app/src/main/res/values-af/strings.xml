@@ -41,8 +41,6 @@
     <string name="settings_section_flashlight">Flitslig</string>
     <string name="flashlight_options_title">Flitslig opsies</string>
     <string name="flashlight_options_desc">Pas vervaag en ander instellings aan</string>
-    <string name="setting_pitch_black_theme_title">Pikswart tema</string>
-    <string name="setting_pitch_black_theme_desc">Gebruik suiwer swart agtergrond in donker modus</string>
     <string name="settings_section_haptic">Haptiese terugvoer</string>
     <string name="button_remap_section_long_press">Hermap Long Press</string>
     <string name="screen_off">Skerm af</string>
@@ -933,7 +931,6 @@
         <item>tydsverloop</item>
     </string-array>
     <string name="label_keyboard_always_dark">Altyd donker tema</string>
-    <string name="label_keyboard_pitch_black">Pikswart tema</string>
     <string name="label_keyboard_clipboard_enabled">Knipbord Geskiedenis</string>
     <string name="label_keyboard_long_press_symbols">Long press for symbols</string>
     <string name="label_keyboard_accented_characters">Accented characters</string>

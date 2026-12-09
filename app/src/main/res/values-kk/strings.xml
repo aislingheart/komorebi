@@ -64,8 +64,6 @@
     <string name="settings_section_flashlight">Қолшам</string>
     <string name="flashlight_options_title">Қолшам баптаулары</string>
     <string name="flashlight_options_desc">Біртіндеп сөну мен басқа параметрлерді реттеу</string>
-    <string name="setting_pitch_black_theme_title">Толық қара тақырып</string>
-    <string name="setting_pitch_black_theme_desc">Қараңғы режимде таза қара фонды қолдану</string>
     <string name="settings_section_haptic">Тактильді кері байланыс</string>
     <string name="button_remap_section_long_press">Ұзақ басуды қайта тағайындау</string>
     <string name="screen_off">Экран өшірулі</string>
@@ -1152,7 +1150,6 @@
     </string-array>
 
     <string name="label_keyboard_always_dark">Всегда темная тема</string>
-    <string name="label_keyboard_pitch_black">Чёрная тема</string>
     <string name="label_keyboard_clipboard_enabled">История буфера обмена</string>
     <string name="label_keyboard_long_press_symbols">Длительное нажатие на символы</string>
     <string name="label_keyboard_accented_characters">Символы с ударением</string>

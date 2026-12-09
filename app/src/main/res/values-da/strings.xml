@@ -41,8 +41,6 @@
     <string name="settings_section_flashlight">Lommelygte</string>
     <string name="flashlight_options_title">Lommelygte muligheder</string>
     <string name="flashlight_options_desc">Juster fading og andre indstillinger</string>
-    <string name="setting_pitch_black_theme_title">Kulsort tema</string>
-    <string name="setting_pitch_black_theme_desc">Brug ren sort baggrund i mørk tilstand</string>
     <string name="settings_section_haptic">Haptisk feedback</string>
     <string name="button_remap_section_long_press">Remap Langt tryk</string>
     <string name="screen_off">Skærm slukket</string>
@@ -933,7 +931,6 @@
         <item>timeout</item>
     </string-array>
     <string name="label_keyboard_always_dark">Altid mørkt tema</string>
-    <string name="label_keyboard_pitch_black">Kulsort tema</string>
     <string name="label_keyboard_clipboard_enabled">Udklipsholder historie</string>
     <string name="label_keyboard_long_press_symbols">Long press for symbols</string>
     <string name="label_keyboard_accented_characters">Accented characters</string>

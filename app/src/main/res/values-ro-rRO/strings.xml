@@ -45,8 +45,6 @@
     <string name="settings_section_flashlight">Lanternă</string>
     <string name="flashlight_options_title">Opțiuni pentru lanternă</string>
     <string name="flashlight_options_desc">Ajustați estomparea și alte setări</string>
-    <string name="setting_pitch_black_theme_title">Tema pitch black</string>
-    <string name="setting_pitch_black_theme_desc">Utilizați fundal negru pur în modul întunecat</string>
     <string name="settings_section_haptic">Feedback haptic</string>
     <string name="button_remap_section_long_press">Remapează apăsarea lungă</string>
     <string name="screen_off">Ecran oprit</string>
@@ -1012,7 +1010,6 @@
         <item>pauză</item>
     </string-array>
     <string name="label_keyboard_always_dark">Temă mereu întunecată</string>
-    <string name="label_keyboard_pitch_black">Tema pitch black</string>
     <string name="label_keyboard_clipboard_enabled">Istoricul clipboard-ului</string>
     <string name="label_keyboard_long_press_symbols">Long press for symbols</string>
     <string name="label_keyboard_accented_characters">Accented characters</string>

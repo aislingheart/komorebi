@@ -41,8 +41,6 @@
     <string name="settings_section_flashlight">Llanterna</string>
     <string name="flashlight_options_title">Opcions de llanterna</string>
     <string name="flashlight_options_desc">Ajusteu l\'esvaïment i altres paràmetres</string>
-    <string name="setting_pitch_black_theme_title">Tema negre del to</string>
-    <string name="setting_pitch_black_theme_desc">Utilitzeu fons negre pur en mode fosc</string>
     <string name="settings_section_haptic">Feedback hàptic</string>
     <string name="button_remap_section_long_press">Remapejar Premsa llarga</string>
     <string name="screen_off">Pantalla apagada</string>
@@ -933,7 +931,6 @@
         <item>temps d\'espera</item>
     </string-array>
     <string name="label_keyboard_always_dark">Tema sempre fosc</string>
-    <string name="label_keyboard_pitch_black">Tema negre pur</string>
     <string name="label_keyboard_clipboard_enabled">Historial del porta-retalls</string>
     <string name="label_keyboard_long_press_symbols">Long press for symbols</string>
     <string name="label_keyboard_accented_characters">Accented characters</string>

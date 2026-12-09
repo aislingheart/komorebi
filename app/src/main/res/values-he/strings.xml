@@ -41,8 +41,6 @@
     <string name="settings_section_flashlight">פנס</string>
     <string name="flashlight_options_title">אפשרויות פנס</string>
     <string name="flashlight_options_desc">Adjust fading and other settings</string>
-    <string name="setting_pitch_black_theme_title">מראה שחור מוחלט</string>
-    <string name="setting_pitch_black_theme_desc">השתמש בצבע שחור מוחלט בשביל הרקע</string>
     <string name="settings_section_haptic">משוב הפטי</string>
     <string name="button_remap_section_long_press">מיפוי לחיצה ארוכה</string>
     <string name="screen_off">מסך כבוי</string>
@@ -933,7 +931,6 @@
         <item>timeout</item>
     </string-array>
     <string name="label_keyboard_always_dark">Always dark theme</string>
-    <string name="label_keyboard_pitch_black">Pitch black theme</string>
     <string name="label_keyboard_clipboard_enabled">Clipboard History</string>
     <string name="label_keyboard_long_press_symbols">Long press for symbols</string>
     <string name="label_keyboard_accented_characters">Accented characters</string>

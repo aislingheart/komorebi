@@ -41,8 +41,6 @@
     <string name="settings_section_flashlight">ෆ්ලෑෂ් ලයිට්</string>
     <string name="flashlight_options_title">ෆ්ලෑෂ් ලයිට් විකල්ප</string>
     <string name="flashlight_options_desc">මැකී යාම සහ අනෙකුත් සැකසුම් සකස් කරන්න</string>
-    <string name="setting_pitch_black_theme_title">තාර කළු තේමාව</string>
-    <string name="setting_pitch_black_theme_desc">අඳුරු මාදිලියේ පිරිසිදු කළු පසුබිම භාවිතා කරන්න</string>
     <string name="settings_section_haptic">හප්ටික් ප්‍රතිපෝෂණ</string>
     <string name="button_remap_section_long_press">දිගු මුද්‍රණ යන්ත්‍රය නැවත සකස් කරන්න</string>
     <string name="screen_off">තිරය ​​ක්‍රියාවිරහිතයි</string>
@@ -933,7 +931,6 @@
         <item>කාලය හමාරයි</item>
     </string-array>
     <string name="label_keyboard_always_dark">සෑම විටම අඳුරු තේමාව</string>
-    <string name="label_keyboard_pitch_black">තාර කළු තේමාව</string>
     <string name="label_keyboard_clipboard_enabled">ක්ලිප්බෝඩ් ඉතිහාසය</string>
     <string name="label_keyboard_long_press_symbols">Long press for symbols</string>
     <string name="label_keyboard_accented_characters">Accented characters</string>

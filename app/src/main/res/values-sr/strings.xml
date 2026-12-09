@@ -41,8 +41,6 @@
     <string name="settings_section_flashlight">Лампица</string>
     <string name="flashlight_options_title">Опције лампе</string>
     <string name="flashlight_options_desc">Подесите бледење и друга подешавања</string>
-    <string name="setting_pitch_black_theme_title">Питцх блацк тема</string>
-    <string name="setting_pitch_black_theme_desc">Користите чисту црну позадину у тамном режиму</string>
     <string name="settings_section_haptic">Хаптиц Феедбацк</string>
     <string name="button_remap_section_long_press">Ремап Лонг Пресс</string>
     <string name="screen_off">Сцреен Офф</string>
@@ -933,7 +931,6 @@
         <item>тимеоут</item>
     </string-array>
     <string name="label_keyboard_always_dark">Увек мрачна тема</string>
-    <string name="label_keyboard_pitch_black">Питцх блацк тема</string>
     <string name="label_keyboard_clipboard_enabled">Цлипбоард Хистори</string>
     <string name="label_keyboard_long_press_symbols">Long press for symbols</string>
     <string name="label_keyboard_accented_characters">Accented characters</string>

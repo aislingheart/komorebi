@@ -45,8 +45,6 @@
     <string name="settings_section_flashlight">Taschenlampe</string>
     <string name="flashlight_options_title">Taschenlampenoptionen</string>
     <string name="flashlight_options_desc">Passe Überblendungen und andere Einstellungen an</string>
-    <string name="setting_pitch_black_theme_title">Tiefschwarzes Design</string>
-    <string name="setting_pitch_black_theme_desc">Verwende im Dunkelmodus einen rein schwarzen Hintergrund</string>
     <string name="settings_section_haptic">Haptisches Feedback</string>
     <string name="button_remap_section_long_press">Langes Drücken neu belegen</string>
     <string name="screen_off">Display aus</string>
@@ -1012,7 +1010,6 @@
         <item>zeitüberschreitung</item>
     </string-array>
     <string name="label_keyboard_always_dark">Immer dunkles Design</string>
-    <string name="label_keyboard_pitch_black">Tiefschwarzes Design</string>
     <string name="label_keyboard_clipboard_enabled">Zwischenablage-Verlauf</string>
     <string name="label_keyboard_long_press_symbols">Langes Drücken für Symbole</string>
     <string name="label_keyboard_accented_characters">Zeichen mit Akzenten</string>

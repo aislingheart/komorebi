@@ -123,13 +123,21 @@ class SettingsRepository(
 
         const val PREFS_NAME = "komorebi_prefs"
 
-        // Index Control & Zero-Query preferences
+        // Index Control, Photo Semantic & Zero-Query preferences
         const val KEY_INDEX_DOC_CONTENT_ENABLED = "komorebi_index_doc_content_enabled"
         const val KEY_INDEX_SKIP_NOISY_FOLDERS = "komorebi_index_skip_noisy_folders"
         const val KEY_INDEX_INCLUDED_FOLDERS = "komorebi_index_included_folders"
         const val KEY_INDEX_EXCLUDED_FOLDERS = "komorebi_index_excluded_folders"
         const val KEY_ZERO_QUERY_NOW_ENABLED = "komorebi_zero_query_now_enabled"
         const val KEY_UNIVERSAL_LOCAL_FTS_ENABLED = "komorebi_universal_local_fts_enabled"
+        const val KEY_PHOTO_INDEX_LIMIT = "komorebi_photo_index_limit" // 0 = All photos
+        const val KEY_PHOTO_MODEL_VERSION = "komorebi_photo_model_version"
+        const val KEY_PIXEL_SEARCH_INITIAL_MODE = "pixel_search_initial_mode"
+        const val KEY_PIXEL_SEARCH_FLAT_RESULTS = "pixel_search_flat_results"
+
+        const val INITIAL_MODE_RESULTS = "results"
+        const val INITIAL_MODE_EMPTY = "empty"
+        const val INITIAL_MODE_NOW = "now"
 
         // Keys
         const val KEY_DEBUGGING_TILE_TAP_ACTION = "debugging_tile_tap_action"
@@ -316,7 +324,6 @@ class SettingsRepository(
         const val KEY_APP_ICON = "app_icon_style"
         const val KEY_USE_ROOT = "use_root"
         const val KEY_PRIVILEGED_MODE = "privileged_mode"
-        const val KEY_PITCH_BLACK_THEME_ENABLED = "pitch_black_theme_enabled"
         const val KEY_ENABLE_UNSUPPORTED_FEATURES = "enable_unsupported_features"
         const val KEY_FORCE_FLASHLIGHT_CONTROLS = "force_flashlight_controls"
         const val KEY_SHOW_LEGACY_FEATURES = "show_legacy_features"
@@ -331,7 +338,6 @@ class SettingsRepository(
         const val KEY_KEYBOARD_FUNCTIONS_PADDING = "keyboard_functions_padding"
         const val KEY_KEYBOARD_HAPTIC_STRENGTH = "keyboard_haptic_strength"
         const val KEY_KEYBOARD_ALWAYS_DARK = "keyboard_always_dark"
-        const val KEY_KEYBOARD_PITCH_BLACK = "keyboard_pitch_black"
         const val KEY_KEYBOARD_CLIPBOARD_ENABLED = "keyboard_clipboard_enabled"
         const val KEY_KEYBOARD_LONG_PRESS_SYMBOLS = "keyboard_long_press_symbols"
         const val KEY_KEYBOARD_ACCENTED_CHARACTERS = "keyboard_accented_characters"
@@ -922,19 +928,6 @@ class SettingsRepository(
                 SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
                     trySend(key)
                 }
-            prefs.registerOnSharedPreferenceChangeListener(listener)
-            awaitClose { prefs.unregisterOnSharedPreferenceChangeListener(listener) }
-        }
-
-    val isPitchBlackThemeEnabled: Flow<Boolean> =
-        callbackFlow {
-            val listener =
-                SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
-                    if (key == KEY_PITCH_BLACK_THEME_ENABLED) {
-                        trySend(getBoolean(KEY_PITCH_BLACK_THEME_ENABLED))
-                    }
-                }
-            trySend(getBoolean(KEY_PITCH_BLACK_THEME_ENABLED))
             prefs.registerOnSharedPreferenceChangeListener(listener)
             awaitClose { prefs.unregisterOnSharedPreferenceChangeListener(listener) }
         }
@@ -3175,10 +3168,44 @@ class SettingsRepository(
     fun getPixelSearchMaxResults(): Int = getInt(KEY_PIXEL_SEARCH_MAX_RESULTS, 8)
     fun setPixelSearchMaxResults(limit: Int) = putInt(KEY_PIXEL_SEARCH_MAX_RESULTS, limit.coerceIn(0, 50))
 
+    fun getPixelSearchInitialMode(): String {
+        val explicit = getString(KEY_PIXEL_SEARCH_INITIAL_MODE, null)
+        if (explicit == INITIAL_MODE_RESULTS || explicit == INITIAL_MODE_EMPTY || explicit == INITIAL_MODE_NOW) {
+            return explicit
+        }
+        return if (getBoolean(KEY_PIXEL_SEARCH_HIDE_INITIAL_RESULTS, false)) {
+            INITIAL_MODE_EMPTY
+        } else {
+            INITIAL_MODE_RESULTS
+        }
+    }
+
+    fun setPixelSearchInitialMode(mode: String) {
+        val normalized = when (mode) {
+            INITIAL_MODE_EMPTY, INITIAL_MODE_NOW, INITIAL_MODE_RESULTS -> mode
+            else -> INITIAL_MODE_RESULTS
+        }
+        putString(KEY_PIXEL_SEARCH_INITIAL_MODE, normalized)
+        putBoolean(KEY_PIXEL_SEARCH_HIDE_INITIAL_RESULTS, normalized == INITIAL_MODE_EMPTY)
+        putBoolean(KEY_ZERO_QUERY_NOW_ENABLED, normalized == INITIAL_MODE_NOW)
+    }
+
     fun isPixelSearchHideInitialResultsEnabled(): Boolean =
-        getBoolean(KEY_PIXEL_SEARCH_HIDE_INITIAL_RESULTS, false)
+        getPixelSearchInitialMode() == INITIAL_MODE_EMPTY
+
     fun setPixelSearchHideInitialResultsEnabled(enabled: Boolean) =
-        putBoolean(KEY_PIXEL_SEARCH_HIDE_INITIAL_RESULTS, enabled)
+        setPixelSearchInitialMode(if (enabled) INITIAL_MODE_EMPTY else INITIAL_MODE_RESULTS)
+
+    fun isPixelSearchFlatResultsEnabled(): Boolean =
+        getBoolean(KEY_PIXEL_SEARCH_FLAT_RESULTS, false)
+
+    fun setPixelSearchFlatResultsEnabled(enabled: Boolean) =
+        putBoolean(KEY_PIXEL_SEARCH_FLAT_RESULTS, enabled)
+
+    /** 0 means index all photos on device. */
+    fun getPhotoIndexLimit(): Int = getInt(KEY_PHOTO_INDEX_LIMIT, 0).coerceAtLeast(0)
+
+    fun setPhotoIndexLimit(limit: Int) = putInt(KEY_PHOTO_INDEX_LIMIT, limit.coerceAtLeast(0))
 
     fun isPixelSearchResultNotificationsEnabled(): Boolean =
         getBoolean(KEY_PIXEL_SEARCH_RESULT_NOTIFICATIONS, true)

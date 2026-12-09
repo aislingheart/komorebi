@@ -41,8 +41,6 @@
     <string name="settings_section_flashlight">Linterna</string>
     <string name="flashlight_options_title">Opciones de la linterna</string>
     <string name="flashlight_options_desc">Ajustar el desvanecimiento y otros ajustes</string>
-    <string name="setting_pitch_black_theme_title">Tema negro absoluto</string>
-    <string name="setting_pitch_black_theme_desc">Utiliza un fondo negro puro en el modo oscuro</string>
     <string name="settings_section_haptic">Retroalimentación háptica</string>
     <string name="button_remap_section_long_press">Reasignar pulsación larga</string>
     <string name="screen_off">Pantalla apagada</string>
@@ -935,7 +933,6 @@ Cuando llegue un mensaje o alerta de una aplicación seleccionada, la Pantalla s
         <item>tiempo de espera</item>
     </string-array>
     <string name="label_keyboard_always_dark">Siempre tema oscuro</string>
-    <string name="label_keyboard_pitch_black">Tema negro absoluto</string>
     <string name="label_keyboard_clipboard_enabled">Historial del portapapeles</string>
     <string name="label_keyboard_long_press_symbols">Mantén pulsado para ver los símbolos</string>
     <string name="label_keyboard_accented_characters">Caracteres acentuados</string>

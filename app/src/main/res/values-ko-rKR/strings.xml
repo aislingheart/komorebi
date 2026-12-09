@@ -45,8 +45,6 @@
     <string name="settings_section_flashlight">플래시</string>
     <string name="flashlight_options_title">손전등 옵션</string>
     <string name="flashlight_options_desc">페이딩 및 기타 설정 조정</string>
-    <string name="setting_pitch_black_theme_title">피치 블랙 테마</string>
-    <string name="setting_pitch_black_theme_desc">어두운 모드에서 순수한 검정색 배경 사용</string>
     <string name="settings_section_haptic">햅틱 피드백</string>
     <string name="button_remap_section_long_press">길게 누르기 다시 매핑</string>
     <string name="screen_off">화면 끄기</string>
@@ -1012,7 +1010,6 @@
         <item>시간 초과</item>
     </string-array>
     <string name="label_keyboard_always_dark">항상 어두운 테마</string>
-    <string name="label_keyboard_pitch_black">피치 블랙 테마</string>
     <string name="label_keyboard_clipboard_enabled">클립보드 기록</string>
     <string name="label_keyboard_long_press_symbols">Long press for symbols</string>
     <string name="label_keyboard_accented_characters">Accented characters</string>

@@ -41,8 +41,6 @@
     <string name="settings_section_flashlight">mac ma ki lwongo ni Flashlight</string>
     <string name="flashlight_options_title">Jami ma ki tiyo kwede me yero mac</string>
     <string name="flashlight_options_desc">Lok kit ma jami nen kwede ki jami mukene ma ki keto</string>
-    <string name="setting_pitch_black_theme_title">Wi lok macol</string>
-    <string name="setting_pitch_black_theme_desc">Tii ki rangi macol maleng i kit macol</string>
     <string name="settings_section_haptic">Lagam ma ki lwongo ni Haptic</string>
     <string name="button_remap_section_long_press">Lok i kom gin ma ki lwongo ni Long Press</string>
     <string name="screen_off">Gin ma ki neno ni</string>
@@ -933,7 +931,6 @@
         <item>kare okato</item>
     </string-array>
     <string name="label_keyboard_always_dark">Kare ducu lok macol</string>
-    <string name="label_keyboard_pitch_black">Wi lok macol</string>
     <string name="label_keyboard_clipboard_enabled">Lok macon me Clipboard</string>
     <string name="label_keyboard_long_press_symbols">Long press for symbols</string>
     <string name="label_keyboard_accented_characters">Accented characters</string>

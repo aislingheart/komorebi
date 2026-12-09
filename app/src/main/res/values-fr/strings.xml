@@ -41,8 +41,6 @@
     <string name="settings_section_flashlight">Lampe-torche</string>
     <string name="flashlight_options_title">Options de la lampe-torche</string>
     <string name="flashlight_options_desc">Ajuster la disparition et les autres paramètres</string>
-    <string name="setting_pitch_black_theme_title">Thème noir absolu</string>
-    <string name="setting_pitch_black_theme_desc">Utiliser un fond noir pur en thème sombre</string>
     <string name="settings_section_haptic">Retour haptique</string>
     <string name="button_remap_section_long_press">Réattribuer l\'appui long</string>
     <string name="screen_off">Écran éteint</string>
@@ -935,7 +933,6 @@ Tu peux personnaliser le style de l\'animation, les couleurs et le comportement.
         <item>timeout</item>
     </string-array>
     <string name="label_keyboard_always_dark">Toujours le mode sombre</string>
-    <string name="label_keyboard_pitch_black">Thème noir absolu</string>
     <string name="label_keyboard_clipboard_enabled">Historique du presse-papiers</string>
     <string name="label_keyboard_long_press_symbols">Appui long pour les symbôles</string>
     <string name="label_keyboard_accented_characters">Caractères accentués</string>

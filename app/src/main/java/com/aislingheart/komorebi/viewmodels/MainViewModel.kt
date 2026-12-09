@@ -128,7 +128,6 @@ class MainViewModel : ViewModel() {
     val usesAuthToken = mutableStateOf(true)
     val isRootAvailable = mutableStateOf(false)
     val isRootPermissionGranted = mutableStateOf(false)
-    val isPitchBlackThemeEnabled = mutableStateOf(false)
     val isEnableUnsupportedFeatures = mutableStateOf(false)
     val isForceFlashlightControls = mutableStateOf(false)
     val isShowLegacyFeatures = mutableStateOf(true)
@@ -475,8 +474,6 @@ class MainViewModel : ViewModel() {
         selectedAppIcon.value = settingsRepository.getAppIcon()
 
         isLockscreenShortcutsEnabled.value = settingsRepository.isLockscreenShortcutsEnabled()
-        isPitchBlackThemeEnabled.value =
-            settingsRepository.getBoolean(SettingsRepository.KEY_PITCH_BLACK_THEME_ENABLED)
         isEnableUnsupportedFeatures.value = settingsRepository.isEnableUnsupportedFeatures()
         isForceFlashlightControls.value = settingsRepository.isForceFlashlightControls()
         isShowLegacyFeatures.value = settingsRepository.isShowLegacyFeatures()
@@ -507,7 +504,9 @@ class MainViewModel : ViewModel() {
         pixelSearchTypoTolerance.value = settingsRepository.isPixelSearchTypoToleranceEnabled()
         com.aislingheart.komorebi.utils.FuzzySearchUtil.setTypoToleranceEnabled(pixelSearchTypoTolerance.value)
         pixelSearchMaxResults.value = settingsRepository.getPixelSearchMaxResults()
+        pixelSearchInitialMode.value = settingsRepository.getPixelSearchInitialMode()
         pixelSearchHideInitialResults.value = settingsRepository.isPixelSearchHideInitialResultsEnabled()
+        pixelSearchFlatResults.value = settingsRepository.isPixelSearchFlatResultsEnabled()
         pixelSearchAssistantEnabled.value = settingsRepository.isPixelSearchAssistantEnabled()
         isFaceUnlockBrightnessEnabled.value = settingsRepository.isFaceUnlockBrightnessEnabled()
     }
@@ -642,13 +641,6 @@ class MainViewModel : ViewModel() {
         privilegedMode.value = ShellUtils.getSelectedMode(ctx)
         isRootEnabled.value = ShellUtils.isRootEnabled(ctx)
         usesAuthToken.value = ShellUtils.usesAuthToken(ctx)
-    }
-    fun setPitchBlackThemeEnabled(
-        enabled: Boolean,
-        context: Context,
-    ) {
-        isPitchBlackThemeEnabled.value = enabled
-        settingsRepository.putBoolean(SettingsRepository.KEY_PITCH_BLACK_THEME_ENABLED, enabled)
     }
     fun setBlurEnabled(
         enabled: Boolean,
@@ -923,7 +915,9 @@ class MainViewModel : ViewModel() {
     val pixelSearchUsageRanking = mutableStateOf(true)
     val pixelSearchTypoTolerance = mutableStateOf(true)
     val pixelSearchMaxResults = mutableStateOf(8)
+    val pixelSearchInitialMode = mutableStateOf(SettingsRepository.INITIAL_MODE_RESULTS)
     val pixelSearchHideInitialResults = mutableStateOf(false)
+    val pixelSearchFlatResults = mutableStateOf(false)
     val pixelSearchAssistantEnabled = mutableStateOf(false)
     fun setPixelSearchResultAppsEnabled(enabled: Boolean) {
         pixelSearchResultApps.value = enabled
@@ -985,9 +979,19 @@ class MainViewModel : ViewModel() {
         pixelSearchMaxResults.value = safe
         settingsRepository.setPixelSearchMaxResults(safe)
     }
+    fun setPixelSearchInitialMode(mode: String) {
+        settingsRepository.setPixelSearchInitialMode(mode)
+        pixelSearchInitialMode.value = settingsRepository.getPixelSearchInitialMode()
+        pixelSearchHideInitialResults.value = settingsRepository.isPixelSearchHideInitialResultsEnabled()
+    }
     fun setPixelSearchHideInitialResultsEnabled(enabled: Boolean) {
-        pixelSearchHideInitialResults.value = enabled
         settingsRepository.setPixelSearchHideInitialResultsEnabled(enabled)
+        pixelSearchInitialMode.value = settingsRepository.getPixelSearchInitialMode()
+        pixelSearchHideInitialResults.value = enabled
+    }
+    fun setPixelSearchFlatResultsEnabled(enabled: Boolean) {
+        pixelSearchFlatResults.value = enabled
+        settingsRepository.setPixelSearchFlatResultsEnabled(enabled)
     }
     fun setPixelSearchAssistantEnabled(enabled: Boolean) {
         pixelSearchAssistantEnabled.value = enabled

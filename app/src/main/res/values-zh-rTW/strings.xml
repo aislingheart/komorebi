@@ -45,8 +45,6 @@
     <string name="settings_section_flashlight">手電筒</string>
     <string name="flashlight_options_title">手電筒設定</string>
     <string name="flashlight_options_desc">調整漸層與其他設定</string>
-    <string name="setting_pitch_black_theme_title">純黑主題</string>
-    <string name="setting_pitch_black_theme_desc">開啟深色主題時使用純黑色背景</string>
     <string name="settings_section_haptic">觸覺回饋</string>
     <string name="button_remap_section_long_press">重新映射 長按</string>
     <string name="screen_off">螢幕關閉</string>
@@ -1012,7 +1010,6 @@
         <item>超時</item>
     </string-array>
     <string name="label_keyboard_always_dark">始終深色主題</string>
-    <string name="label_keyboard_pitch_black">純黑主題</string>
     <string name="label_keyboard_clipboard_enabled">剪貼簿歷史</string>
     <string name="label_keyboard_long_press_symbols">長按顯示符號</string>
     <string name="label_keyboard_accented_characters">帶重音字符</string>

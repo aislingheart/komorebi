@@ -41,8 +41,6 @@
     <string name="settings_section_flashlight">闪光灯</string>
     <string name="flashlight_options_title">闪光灯选项</string>
     <string name="flashlight_options_desc">调整渐变和其他设置</string>
-    <string name="setting_pitch_black_theme_title">纯黑色主题</string>
-    <string name="setting_pitch_black_theme_desc">在深色模式下使用纯黑色背景</string>
     <string name="settings_section_haptic">触觉反馈</string>
     <string name="button_remap_section_long_press">重映射长按</string>
     <string name="screen_off">关闭屏幕</string>
@@ -930,7 +928,6 @@
         <item>超时</item>
     </string-array>
     <string name="label_keyboard_always_dark">始终深色主题</string>
-    <string name="label_keyboard_pitch_black">纯黑主题</string>
     <string name="label_keyboard_clipboard_enabled">剪贴板历史</string>
     <string name="label_keyboard_long_press_symbols">长按显示符号</string>
     <string name="label_keyboard_accented_characters">带重音字符</string>

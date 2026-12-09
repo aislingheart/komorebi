@@ -45,8 +45,6 @@
     <string name="settings_section_flashlight">Svítilna</string>
     <string name="flashlight_options_title">Možnosti svítilny</string>
     <string name="flashlight_options_desc">Upravte vyblednutí a další nastavení</string>
-    <string name="setting_pitch_black_theme_title">Černý motiv</string>
-    <string name="setting_pitch_black_theme_desc">V tmavém režimu použijte čistě černé pozadí</string>
     <string name="settings_section_haptic">Haptická zpětná vazba</string>
     <string name="button_remap_section_long_press">Přemapovat Dlouhým stisknutím</string>
     <string name="screen_off">Obrazovka vypnuta</string>
@@ -1012,7 +1010,6 @@
         <item>časový limit</item>
     </string-array>
     <string name="label_keyboard_always_dark">Vždy temné téma</string>
-    <string name="label_keyboard_pitch_black">Černý motiv</string>
     <string name="label_keyboard_clipboard_enabled">Historie schránky</string>
     <string name="label_keyboard_long_press_symbols">Long press for symbols</string>
     <string name="label_keyboard_accented_characters">Accented characters</string>

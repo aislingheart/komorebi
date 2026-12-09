@@ -45,8 +45,6 @@
     <string name="settings_section_flashlight">Lanterna</string>
     <string name="flashlight_options_title">Opções de lanterna</string>
     <string name="flashlight_options_desc">Ajustar o desbotamento e outras configurações</string>
-    <string name="setting_pitch_black_theme_title">Tema preto como breu</string>
-    <string name="setting_pitch_black_theme_desc">Use fundo preto puro no modo escuro</string>
     <string name="settings_section_haptic">Feedback tátil</string>
     <string name="button_remap_section_long_press">Remapear toque longo</string>
     <string name="screen_off">Tela desligada</string>
@@ -1012,7 +1010,6 @@
         <item>tempo esgotado</item>
     </string-array>
     <string name="label_keyboard_always_dark">Tema sempre escuro</string>
-    <string name="label_keyboard_pitch_black">Tema preto como breu</string>
     <string name="label_keyboard_clipboard_enabled">Histórico da área de transferência</string>
     <string name="label_keyboard_long_press_symbols">Long press for symbols</string>
     <string name="label_keyboard_accented_characters">Accented characters</string>

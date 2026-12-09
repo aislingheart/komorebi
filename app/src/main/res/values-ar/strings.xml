@@ -62,8 +62,6 @@
     <string name="settings_section_flashlight">مصباح يدوي</string>
     <string name="flashlight_options_title">خيارات المصباح</string>
     <string name="flashlight_options_desc">اضبط التلاشي والإعدادات الأخرى</string>
-    <string name="setting_pitch_black_theme_title">ثيم أسود داكن</string>
-    <string name="setting_pitch_black_theme_desc">استخدم خلفية سوداء نقية في الوضع الداكن</string>
     <string name="settings_section_haptic">الاهتزاز</string>
     <string name="button_remap_section_long_press">إعادة تعيين الضغط المطول</string>
     <string name="screen_off">الشاشة مغلقة</string>
@@ -1148,7 +1146,6 @@
         <item>مهلة</item>
     </string-array>
     <string name="label_keyboard_always_dark">الوضع الداكن دائماً</string>
-    <string name="label_keyboard_pitch_black">ثيم أسود داكن</string>
     <string name="label_keyboard_clipboard_enabled">سجل الحافظة</string>
     <string name="label_keyboard_long_press_symbols">اضغط مطولاً للرموز</string>
     <string name="label_keyboard_accented_characters">أحرف مشكولة</string>

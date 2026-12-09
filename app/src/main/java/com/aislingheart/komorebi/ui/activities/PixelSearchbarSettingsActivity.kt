@@ -102,9 +102,7 @@ fun PixelSearchbarSettingsScreen(onBack: () -> Unit) {
         true
     }
 
-    val isPitchBlackThemeEnabled by viewModel.isPitchBlackThemeEnabled
-
-    KomorebiTheme(pitchBlackTheme = isPitchBlackThemeEnabled) {
+    KomorebiTheme {
         val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
         val scrollState = rememberScrollState()
         val view = LocalView.current
@@ -406,6 +404,24 @@ fun PixelSearchbarSettingsUI(
         }
 
         com.aislingheart.komorebi.ui.core.komorebi.KomorebiSectionHeader(
+            title = "Indexing & Semantic Search",
+        )
+        RoundedCardContainer {
+            IconToggleItem(
+                iconRes = R.drawable.rounded_speed_24,
+                title = "Index Control & Photo Semantic Search",
+                description = "Manage photo model limit, live sync progress & whole-device document search",
+                showToggle = false,
+                onClick = {
+                    HapticUtil.performVirtualKeyHaptic(view)
+                    context.startActivity(
+                        android.content.Intent(context, IndexControlActivity::class.java),
+                    )
+                },
+            )
+        }
+
+        com.aislingheart.komorebi.ui.core.komorebi.KomorebiSectionHeader(
             title = stringResource(R.string.pixel_search_results_title),
         )
 
@@ -420,7 +436,8 @@ fun PixelSearchbarSettingsUI(
         val usageRankingEnabled = viewModel.pixelSearchUsageRanking.value
         val typoToleranceEnabled = viewModel.pixelSearchTypoTolerance.value
         val maxResults = viewModel.pixelSearchMaxResults.value
-        val hideInitialResults = viewModel.pixelSearchHideInitialResults.value
+        val initialMode = viewModel.pixelSearchInitialMode.value
+        val flatResultsEnabled = viewModel.pixelSearchFlatResults.value
         val notificationsEnabled = viewModel.pixelSearchResultNotifications.value
         val assistantEnabled = viewModel.pixelSearchAssistantEnabled.value
 
@@ -629,14 +646,40 @@ fun PixelSearchbarSettingsUI(
                 },
             )
 
-            IconToggleItem(
+            val initialModeOptions = remember {
+                listOf(
+                    "Show results" to SettingsRepository.INITIAL_MODE_RESULTS,
+                    "Blank screen" to SettingsRepository.INITIAL_MODE_EMPTY,
+                    "Now mode" to SettingsRepository.INITIAL_MODE_NOW,
+                )
+            }
+            val selectedInitialModeLabel =
+                initialModeOptions.firstOrNull { it.second == initialMode }?.first ?: "Show results"
+            ConfigPickerItem(
                 iconRes = R.drawable.rounded_visibility_off_24,
-                title = "Hide results until typing",
-                description = "Open with an empty list so the first screen stays uncluttered",
-                isChecked = hideInitialResults,
+                title = "Initial screen (blank search)",
+                description = "Choose what appears when search opens before you type",
+                selectedValue = selectedInitialModeLabel,
+            ) {
+                initialModeOptions.forEach { (label, modeValue) ->
+                    SegmentedDropdownMenuItem(
+                        text = { Text(label) },
+                        onClick = {
+                            HapticUtil.performVirtualKeyHaptic(view)
+                            viewModel.setPixelSearchInitialMode(modeValue)
+                        },
+                    )
+                }
+            }
+
+            IconToggleItem(
+                iconRes = R.drawable.rounded_label_24,
+                title = "Flat results with source chips",
+                description = "Hide section headers while searching and label each result with its source chip",
+                isChecked = flatResultsEnabled,
                 onCheckedChange = { checked ->
                     HapticUtil.performVirtualKeyHaptic(view)
-                    viewModel.setPixelSearchHideInitialResultsEnabled(checked)
+                    viewModel.setPixelSearchFlatResultsEnabled(checked)
                 },
             )
 

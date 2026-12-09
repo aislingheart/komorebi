@@ -41,8 +41,6 @@
     <string name="settings_section_flashlight">Zaklamp</string>
     <string name="flashlight_options_title">Zaklampopties</string>
     <string name="flashlight_options_desc">Pas uitvagen en andere instellingen aan</string>
-    <string name="setting_pitch_black_theme_title">Pikzwart thema</string>
-    <string name="setting_pitch_black_theme_desc">Gebruik een pikzwarte achtergrond bij de donkere modus</string>
     <string name="settings_section_haptic">Haptische feedback</string>
     <string name="button_remap_section_long_press">Lang indrukken opnieuw toewijzen</string>
     <string name="screen_off">Scherm uit</string>
@@ -933,7 +931,6 @@
         <item>time-out</item>
     </string-array>
     <string name="label_keyboard_always_dark">Altijd donker thema</string>
-    <string name="label_keyboard_pitch_black">Pikzwart thema</string>
     <string name="label_keyboard_clipboard_enabled">Klembordgeschiedenis</string>
     <string name="label_keyboard_long_press_symbols">Lang indrukken voor symbolen</string>
     <string name="label_keyboard_accented_characters">Karakters met accent</string>

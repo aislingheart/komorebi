@@ -199,6 +199,7 @@ dependencies {
     implementation(libs.androidx.room.ktx)
     ksp(libs.androidx.room.compiler)
     implementation(libs.play.services.mlkit.text.recognition)
+    implementation(libs.mlkit.image.labeling)
     implementation(libs.androidx.health.connect.client)
     implementation(libs.commons.compress)
 

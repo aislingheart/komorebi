@@ -3,6 +3,7 @@ package com.aislingheart.komorebi.search.semantic
 import android.content.Context
 import androidx.work.Constraints
 import androidx.work.CoroutineWorker
+import androidx.work.Data
 import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.ExistingWorkPolicy
 import androidx.work.OneTimeWorkRequestBuilder
@@ -17,8 +18,13 @@ class PhotoIndexWorker(
 ) : CoroutineWorker(appContext, params) {
 
     override suspend fun doWork(): Result {
+        val forceFull = inputData.getBoolean(KEY_FORCE_FULL, false)
         return runCatching {
-            PhotoSemanticEngine.indexBatch(applicationContext, maxToIndex = 180)
+            PhotoSemanticEngine.syncPhotos(
+                context = applicationContext,
+                maxPhotosOverride = null,
+                forceFullRebuild = forceFull,
+            )
             Result.success()
         }.getOrElse {
             Result.retry()
@@ -28,12 +34,18 @@ class PhotoIndexWorker(
     companion object {
         private const val WORK_NAME = "semantic_photo_indexer"
         private const val PERIODIC_WORK_NAME = "semantic_photo_indexer_periodic"
+        private const val KEY_FORCE_FULL = "force_full_rebuild"
 
-        fun enqueue(context: Context) {
-            val request = OneTimeWorkRequestBuilder<PhotoIndexWorker>().build()
-            WorkManager.getInstance(context).enqueueUniqueWork(
+        fun enqueue(context: Context, forceFullRebuild: Boolean = false) {
+            val data = Data.Builder()
+                .putBoolean(KEY_FORCE_FULL, forceFullRebuild)
+                .build()
+            val request = OneTimeWorkRequestBuilder<PhotoIndexWorker>()
+                .setInputData(data)
+                .build()
+            WorkManager.getInstance(context.applicationContext).enqueueUniqueWork(
                 WORK_NAME,
-                ExistingWorkPolicy.KEEP,
+                if (forceFullRebuild) ExistingWorkPolicy.REPLACE else ExistingWorkPolicy.KEEP,
                 request,
             )
         }
@@ -46,7 +58,7 @@ class PhotoIndexWorker(
             val request = PeriodicWorkRequestBuilder<PhotoIndexWorker>(6, TimeUnit.HOURS)
                 .setConstraints(constraints)
                 .build()
-            WorkManager.getInstance(context).enqueueUniquePeriodicWork(
+            WorkManager.getInstance(context.applicationContext).enqueueUniquePeriodicWork(
                 PERIODIC_WORK_NAME,
                 ExistingPeriodicWorkPolicy.KEEP,
                 request,

@@ -82,22 +82,6 @@ object InternalSettingsCatalog {
         // 1. APPEARANCE & FEEL (SettingsActivity)
         // =========================================================================
         items += SearchableItem(
-            title = "Pitch-Black AMOLED Theme",
-            description = "Use pure #000000 backgrounds in dark mode",
-            category = appearanceCat,
-            parentFeature = appCat,
-            icon = R.drawable.rounded_dark_mode_24,
-            featureKey = FEATURE_KEY_APP_SETTINGS,
-            targetSettingHighlightKey = SettingsRepository.KEY_PITCH_BLACK_THEME_ENABLED,
-            keywords = listOf("pitch black", "amoled", "oled", "pure black", "dark theme", "theme", "appearance"),
-            control = booleanToggle(
-                key = SettingsRepository.KEY_PITCH_BLACK_THEME_ENABLED,
-                defaultValue = false,
-                fallback = ::appSettingsIntent,
-            ),
-        )
-
-        items += SearchableItem(
             title = "Background Blur",
             description = "Frosted glass blur behind search and menus",
             category = appearanceCat,
@@ -467,16 +451,40 @@ object InternalSettingsCatalog {
         )
 
         items += SearchableItem(
-            title = "Hide Results Until Typing",
-            description = "Keep the search screen blank until you enter a query",
+            title = "Initial Screen (Blank Search)",
+            description = "Choose Show results, Blank screen, or Now mode on launch",
             category = searchCat,
             parentFeature = searchCat,
             icon = R.drawable.rounded_search_24,
             featureKey = FEATURE_KEY_SEARCH_SETTINGS,
-            targetSettingHighlightKey = SettingsRepository.KEY_PIXEL_SEARCH_HIDE_INITIAL_RESULTS,
-            keywords = listOf("hide initial", "blank", "minimal", "clean start", "hide suggestions"),
+            targetSettingHighlightKey = SettingsRepository.KEY_PIXEL_SEARCH_INITIAL_MODE,
+            keywords = listOf("now mode", "hide initial", "blank", "minimal", "clean start", "initial screen"),
+            control = InteractiveSettingControl.Choice(
+                options = listOf(
+                    SettingChoiceOption(SettingsRepository.INITIAL_MODE_RESULTS, "Show results"),
+                    SettingChoiceOption(SettingsRepository.INITIAL_MODE_EMPTY, "Blank screen"),
+                    SettingChoiceOption(SettingsRepository.INITIAL_MODE_NOW, "Now mode"),
+                ),
+                readSelectedId = { ctx -> SettingsRepository(ctx).getPixelSearchInitialMode() },
+                writeSelectedId = { ctx, id ->
+                    SettingsRepository(ctx).setPixelSearchInitialMode(id)
+                    SettingActionOutcome(applied = true)
+                },
+                fallbackIntent = ::searchSettingsIntent,
+            ),
+        )
+
+        items += SearchableItem(
+            title = "Flat Results (Source Chips)",
+            description = "Hide section headers and show a source chip on each search result",
+            category = searchCat,
+            parentFeature = searchCat,
+            icon = R.drawable.rounded_view_headline_24,
+            featureKey = FEATURE_KEY_SEARCH_SETTINGS,
+            targetSettingHighlightKey = SettingsRepository.KEY_PIXEL_SEARCH_FLAT_RESULTS,
+            keywords = listOf("flat", "sections", "disable sections", "source chips", "chips", "unified list"),
             control = booleanToggle(
-                key = SettingsRepository.KEY_PIXEL_SEARCH_HIDE_INITIAL_RESULTS,
+                key = SettingsRepository.KEY_PIXEL_SEARCH_FLAT_RESULTS,
                 defaultValue = false,
                 fallback = ::searchSettingsIntent,
             ),

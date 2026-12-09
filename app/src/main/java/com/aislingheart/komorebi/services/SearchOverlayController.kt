@@ -172,7 +172,6 @@ object SearchOverlayController {
             overlayHost.attachToView(this)
             setContent {
                 val repository = remember { SettingsRepository(appContext) }
-                val isPitchBlack by repository.isPitchBlackThemeEnabled.collectAsState(initial = false)
                 var ripplePrefEnabled by remember { mutableStateOf(isGestureRippleEnabled(appContext)) }
                 var blurPrefEnabled by remember {
                     mutableStateOf(
@@ -226,7 +225,7 @@ object SearchOverlayController {
                     LocalActivityResultRegistryOwner provides overlayHost,
                     LocalGestureRippleController provides rippleController,
                 ) {
-                    KomorebiTheme(pitchBlackTheme = isPitchBlack) {
+                    KomorebiTheme {
                         Box(
                             modifier = Modifier
                                 .fillMaxSize()

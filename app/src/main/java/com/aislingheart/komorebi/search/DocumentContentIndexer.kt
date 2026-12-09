@@ -16,6 +16,7 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.pdf.PdfRenderer
 import android.net.Uri
+import android.os.Environment
 import android.os.ParcelFileDescriptor
 import android.util.Log
 import androidx.work.Constraints
@@ -43,11 +44,14 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import java.io.BufferedReader
+import java.io.ByteArrayOutputStream
 import java.io.File
+import java.io.InputStream
 import java.io.InputStreamReader
 import java.nio.charset.StandardCharsets
 import java.util.Locale
 import java.util.concurrent.TimeUnit
+import java.util.zip.ZipInputStream
 import kotlin.coroutines.coroutineContext
 import kotlin.coroutines.resume
 
@@ -134,22 +138,136 @@ object DocumentContentIndexer {
 
     private const val TAG = "DocumentContentIndexer"
     private const val MAX_TEXT_FILE_BYTES = 5L * 1024L * 1024L
-    private const val MAX_PDF_FILE_BYTES = 12L * 1024L * 1024L
+    private const val MAX_OFFICE_FILE_BYTES = 15L * 1024L * 1024L
+    private const val MAX_PDF_FILE_BYTES = 15L * 1024L * 1024L
+    private const val MAX_ZIP_ENTRY_BYTES = 2 * 1024 * 1024
     private const val MAX_EXTRACTED_CHARS = 12_000
-    private const val MAX_PDF_PAGES = 2
+    private const val MAX_PDF_PAGES = 3
     private const val MAX_PDF_RENDER_WIDTH = 1200
+    private const val MAX_WALK_DEPTH = 16
 
-    private val PLAIN_TEXT_EXTENSIONS = setOf("txt", "md", "markdown", "json", "csv", "log")
+    private val PLAIN_TEXT_EXTENSIONS = setOf(
+        "txt", "md", "markdown", "json", "csv", "log",
+        "xml", "yaml", "yml", "ini", "toml", "conf", "cfg",
+        "org", "rst", "tex", "html", "htm", "rtf",
+        "kt", "java", "py", "js", "ts", "sh", "sql",
+    )
+    private val OFFICE_XML_EXTENSIONS = setOf("docx", "odt", "pptx", "xlsx")
     private const val PDF_EXTENSION = "pdf"
+
+    private val SCRIPT_STYLE_REGEX = Regex("<(script|style)[^>]*>[\\s\\S]*?</\\1>", RegexOption.IGNORE_CASE)
+    private val BLOCK_BREAK_REGEX = Regex(
+        "</(?:w:p|text:p|a:p|si|p|div|tr|li|h[1-6])>|<w:br\\s*/?>|<br\\s*/?>",
+        RegexOption.IGNORE_CASE,
+    )
+    private val XML_TAG_REGEX = Regex("<[^>]+>")
+    private val NUMERIC_ENTITY_REGEX = Regex("&#(x?[0-9a-fA-F]+);")
 
     fun isSupportedDocument(displayName: String, sizeBytes: Long): Boolean {
         if (sizeBytes <= 0L) return false
-        val ext = displayName.substringAfterLast('.', "").lowercase(Locale.ROOT)
+        val dotIndex = displayName.lastIndexOf('.')
+        if (dotIndex <= 0 || dotIndex >= displayName.length - 1) return false
+        val ext = displayName.substring(dotIndex + 1).lowercase(Locale.ROOT)
         return when {
             ext in PLAIN_TEXT_EXTENSIONS -> sizeBytes <= MAX_TEXT_FILE_BYTES
+            ext in OFFICE_XML_EXTENSIONS -> sizeBytes <= MAX_OFFICE_FILE_BYTES
             ext == PDF_EXTENSION -> sizeBytes <= MAX_PDF_FILE_BYTES
             else -> false
         }
+    }
+
+    /**
+     * Pure helper that extracts readable text from Office Open XML / OpenDocument ZIP archives
+     * (`.docx`, `.odt`, `.pptx`, `.xlsx`) using standard [ZipInputStream] with zero external deps.
+     */
+    fun extractXmlTextFromZip(
+        inputStream: InputStream,
+        extension: String,
+        maxChars: Int = MAX_EXTRACTED_CHARS,
+    ): String {
+        val ext = extension.lowercase(Locale.ROOT)
+        if (ext !in OFFICE_XML_EXTENSIONS || maxChars <= 0) return ""
+        val sb = StringBuilder(minOf(4096, maxChars))
+        return runCatching {
+            ZipInputStream(inputStream).use { zis ->
+                val buf = ByteArray(8192)
+                while (sb.length < maxChars) {
+                    val entry = zis.nextEntry ?: break
+                    val entryName = entry.name.lowercase(Locale.ROOT)
+                    val matches = !entry.isDirectory && when (ext) {
+                        "docx" -> entryName == "word/document.xml" ||
+                            (entryName.startsWith("word/header") && entryName.endsWith(".xml")) ||
+                            (entryName.startsWith("word/footer") && entryName.endsWith(".xml"))
+                        "odt" -> entryName == "content.xml"
+                        "pptx" -> entryName.startsWith("ppt/slides/slide") && entryName.endsWith(".xml")
+                        "xlsx" -> entryName == "xl/sharedstrings.xml"
+                        else -> false
+                    }
+                    if (matches) {
+                        val out = ByteArrayOutputStream()
+                        var totalRead = 0
+                        while (totalRead < MAX_ZIP_ENTRY_BYTES) {
+                            val n = zis.read(buf, 0, minOf(buf.size, MAX_ZIP_ENTRY_BYTES - totalRead))
+                            if (n <= 0) break
+                            out.write(buf, 0, n)
+                            totalRead += n
+                        }
+                        val rawXml = out.toString(StandardCharsets.UTF_8.name())
+                        val cleaned = stripXmlTags(rawXml)
+                        if (cleaned.isNotBlank()) {
+                            if (sb.isNotEmpty()) sb.append('\n')
+                            val remaining = maxChars - sb.length
+                            sb.append(cleaned.take(remaining))
+                        }
+                    }
+                    zis.closeEntry()
+                }
+            }
+            sb.toString().trim().take(maxChars)
+        }.getOrDefault("")
+    }
+
+    /**
+     * Strips XML/HTML markup while preserving word boundaries across paragraph/line-break tags
+     * and decoding standard XML entities.
+     */
+    fun stripXmlTags(xml: String): String {
+        if (xml.isBlank()) return ""
+        val withoutScripts = SCRIPT_STYLE_REGEX.replace(xml, " ")
+        val withBreaks = BLOCK_BREAK_REGEX.replace(withoutScripts, "\n")
+        val stripped = XML_TAG_REGEX.replace(withBreaks, " ")
+        val decoded = decodeXmlEntities(stripped)
+        return decoded
+            .replace(Regex("[ \\t\\x0B\\f\\r]+"), " ")
+            .replace(Regex("\\n\\s*\\n+"), "\n")
+            .trim()
+    }
+
+    private fun decodeXmlEntities(text: String): String {
+        if (!text.contains('&')) return text
+        var result = text
+            .replace("&amp;", "&")
+            .replace("&lt;", "<")
+            .replace("&gt;", ">")
+            .replace("&quot;", "\"")
+            .replace("&apos;", "'")
+            .replace("&nbsp;", " ")
+        if (result.contains("&#")) {
+            result = NUMERIC_ENTITY_REGEX.replace(result) { match ->
+                val raw = match.groupValues[1]
+                val codePoint = if (raw.startsWith("x", ignoreCase = true)) {
+                    raw.substring(1).toIntOrNull(16)
+                } else {
+                    raw.toIntOrNull(10)
+                }
+                if (codePoint != null && codePoint in 32..0x10FFFF) {
+                    String(Character.toChars(codePoint))
+                } else {
+                    " "
+                }
+            }
+        }
+        return result
     }
 
     suspend fun getIndexedCount(context: Context): Int = withContext(Dispatchers.IO) {
@@ -163,7 +281,7 @@ object DocumentContentIndexer {
     suspend fun syncDocuments(
         context: Context,
         forceFullRebuild: Boolean = false,
-        maxPerRun: Int = 120,
+        maxPerRun: Int = Int.MAX_VALUE,
     ): DocumentSyncStats = withContext(Dispatchers.IO) {
         val startMs = System.currentTimeMillis()
         val appContext = context.applicationContext
@@ -183,65 +301,155 @@ object DocumentContentIndexer {
         val fileDao = db.fileDao()
         val docDao = db.documentDao()
 
-        if (fileDao.countAll() == 0) {
-            runCatching { FileSearchUtil.syncMediaStoreDelta(appContext, forceFullRebuild = false) }
-        }
-
-        if (forceFullRebuild) {
-            docDao.clearAll()
-        }
-
-        val existingStamps = docDao.allStamps().associate { it.mediaId to it.dateModified }
-        val rawDocs = fileDao.recent(includeMedia = 0, includeDocs = 1, limit = 1500)
-
-        val eligible = rawDocs.filter { file ->
-            isSupportedDocument(file.displayName, file.sizeBytes) &&
-                !FileSearchUtil.isPathExcluded(
-                    path = file.path,
-                    skipNoisyFolders = skipNoisy,
-                    excludedFolders = excludedFolders,
-                    includedFolders = includedFolders,
-                )
-        }
-
-        val eligibleIds = eligible.mapTo(HashSet(eligible.size)) { it.mediaId }
-        val staleIds = existingStamps.keys.filter { it !in eligibleIds }
-        var removedCount = 0
-        if (staleIds.isNotEmpty()) {
-            for (chunk in staleIds.chunked(450)) {
-                docDao.deleteByMediaIds(chunk)
-                removedCount += chunk.size
-            }
-        }
-
-        val toIndex = eligible
-            .filter { file -> existingStamps[file.mediaId] != file.dateModified }
-            .take(maxPerRun)
-
-        if (toIndex.isEmpty()) {
-            return@withContext DocumentSyncStats(
-                scannedCandidates = eligible.size,
-                indexedCount = 0,
-                removedCount = removedCount,
-                totalIndexed = docDao.count(),
-                durationMs = System.currentTimeMillis() - startMs,
-            )
-        }
+        IndexProgressBus.start(
+            domainId = IndexProgressBus.DOMAIN_DOCUMENTS,
+            total = 0,
+            statusText = "Scanning device for documents…",
+        )
 
         var pdfRecognizer: TextRecognizer? = null
-        val batch = ArrayList<IndexedDocumentEntity>(32)
+        var processedCount = 0
+        var totalToIndex = 0
         var indexedCount = 0
+        var removedCount = 0
+        var scannedCandidates = 0
+        var finalStatus = "Sync complete"
 
         try {
+            if (forceFullRebuild) {
+                docDao.clearAll()
+            }
+
+            val existingStamps = docDao.allStamps().associate { it.mediaId to it.dateModified }
+
+            // 1. Collect supported documents already in Room fileDao (up to 10,000)
+            val candidatesByPath = LinkedHashMap<String, IndexedFileEntity>(512)
+            val fallbackNoPathCandidates = ArrayList<IndexedFileEntity>()
+            val dbDocs = runCatching {
+                fileDao.recent(includeMedia = 0, includeDocs = 1, limit = 10_000)
+            }.getOrDefault(emptyList())
+
+            for (file in dbDocs) {
+                if (!isSupportedDocument(file.displayName, file.sizeBytes)) continue
+                if (FileSearchUtil.isPathExcluded(file.path, skipNoisy, excludedFolders, includedFolders)) continue
+                val normPath = file.path?.lowercase(Locale.ROOT)
+                if (!normPath.isNullOrBlank()) {
+                    candidatesByPath.putIfAbsent(normPath, file)
+                } else {
+                    fallbackNoPathCandidates.add(file)
+                }
+            }
+
+            // 2. Also walk whole external storage directly so non-media documents skipped by
+            //    Android 11+ MediaStore are ALWAYS discovered and added to both fileDao & docDao.
+            val newlyDiscoveredFiles = ArrayList<IndexedFileEntity>(128)
+            val rootDir = runCatching { Environment.getExternalStorageDirectory() }.getOrNull()
+            if (rootDir != null && rootDir.exists() && rootDir.isDirectory && rootDir.canRead()) {
+                val queue = ArrayDeque<Pair<File, Int>>()
+                queue.addLast(rootDir to 0)
+                var walkedCount = 0
+                while (queue.isNotEmpty()) {
+                    val (dir, depth) = queue.removeFirst()
+                    if ((walkedCount and 0x7F) == 0) {
+                        coroutineContext.ensureActive()
+                    }
+                    val children = runCatching { dir.listFiles() }.getOrNull() ?: continue
+                    for (child in children) {
+                        val name = child.name
+                        if (name.startsWith(".")) continue
+                        if (child.isDirectory) {
+                            if (depth < MAX_WALK_DEPTH &&
+                                !FileSearchUtil.shouldPruneDirectory(child, skipNoisy, excludedFolders)
+                            ) {
+                                queue.addLast(child to (depth + 1))
+                            }
+                            continue
+                        }
+                        if (!child.isFile) continue
+                        walkedCount++
+                        val size = child.length()
+                        if (!isSupportedDocument(name, size)) continue
+                        val absPath = child.absolutePath
+                        if (FileSearchUtil.isPathExcluded(absPath, skipNoisy, excludedFolders, includedFolders)) continue
+
+                        val normPath = absPath.lowercase(Locale.ROOT)
+                        if (normPath !in candidatesByPath) {
+                            val entity = FileSearchUtil.buildEntityFromDiskFile(child)
+                            candidatesByPath[normPath] = entity
+                            newlyDiscoveredFiles.add(entity)
+                        }
+                    }
+                }
+            }
+
+            // Upsert newly discovered whole-device documents into fileDao so filename search finds them too
+            if (newlyDiscoveredFiles.isNotEmpty()) {
+                for (chunk in newlyDiscoveredFiles.chunked(250)) {
+                    runCatching { fileDao.upsertAll(chunk) }
+                }
+            }
+
+            val eligible = ArrayList<IndexedFileEntity>(candidatesByPath.size + fallbackNoPathCandidates.size).apply {
+                addAll(candidatesByPath.values)
+                addAll(fallbackNoPathCandidates)
+                sortByDescending { it.dateModified }
+            }
+            scannedCandidates = eligible.size
+
+            val eligibleIds = eligible.mapTo(HashSet(eligible.size)) { it.mediaId }
+            val staleIds = existingStamps.keys.filter { it !in eligibleIds }
+            if (staleIds.isNotEmpty()) {
+                for (chunk in staleIds.chunked(450)) {
+                    docDao.deleteByMediaIds(chunk)
+                    removedCount += chunk.size
+                }
+            }
+
+            val toIndex = eligible
+                .filter { file -> forceFullRebuild || existingStamps[file.mediaId] != file.dateModified }
+                .take(maxPerRun)
+
+            totalToIndex = toIndex.size
+            if (toIndex.isEmpty()) {
+                processedCount = eligible.size
+                totalToIndex = eligible.size
+                finalStatus = if (eligible.isEmpty()) "No documents found" else "Up to date (${eligible.size} docs)"
+                return@withContext DocumentSyncStats(
+                    scannedCandidates = scannedCandidates,
+                    indexedCount = 0,
+                    removedCount = removedCount,
+                    totalIndexed = docDao.count(),
+                    durationMs = System.currentTimeMillis() - startMs,
+                )
+            }
+
+            IndexProgressBus.start(
+                domainId = IndexProgressBus.DOMAIN_DOCUMENTS,
+                total = totalToIndex,
+                statusText = "Indexing $totalToIndex documents…",
+            )
+
+            val batch = ArrayList<IndexedDocumentEntity>(25)
+
             for (file in toIndex) {
                 coroutineContext.ensureActive()
+                IndexProgressBus.update(
+                    domainId = IndexProgressBus.DOMAIN_DOCUMENTS,
+                    processed = processedCount,
+                    total = totalToIndex,
+                    statusText = file.displayName,
+                )
+
                 val ext = file.displayName.substringAfterLast('.', "").lowercase(Locale.ROOT)
-                val extracted = if (ext == PDF_EXTENSION) {
-                    val recognizer = pdfRecognizer ?: TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
-                        .also { pdfRecognizer = it }
-                    extractPdfText(appContext, file, recognizer)
-                } else {
-                    extractPlainText(appContext, file)
+                val extracted = when {
+                    ext == PDF_EXTENSION -> {
+                        val recognizer = pdfRecognizer ?: TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
+                            .also { pdfRecognizer = it }
+                        extractPdfText(appContext, file, recognizer)
+                    }
+                    ext in OFFICE_XML_EXTENSIONS -> extractOfficeXmlText(appContext, file, ext)
+                    ext == "html" || ext == "htm" -> stripXmlTags(extractPlainText(appContext, file))
+                    else -> extractPlainText(appContext, file)
                 }
 
                 val cleaned = extracted
@@ -264,22 +472,37 @@ object DocumentContentIndexer {
                         ),
                     )
                     indexedCount++
-                    if (batch.size >= 25) {
+                    if (batch.size >= 20) {
                         docDao.upsertAll(batch)
                         batch.clear()
                     }
                 }
+
+                processedCount++
+                IndexProgressBus.update(
+                    domainId = IndexProgressBus.DOMAIN_DOCUMENTS,
+                    processed = processedCount,
+                    total = totalToIndex,
+                    statusText = file.displayName,
+                )
             }
             if (batch.isNotEmpty()) {
                 docDao.upsertAll(batch)
                 batch.clear()
             }
+            finalStatus = "Indexed $indexedCount documents"
         } finally {
             pdfRecognizer?.let { runCatching { it.close() } }
+            IndexProgressBus.finish(
+                domainId = IndexProgressBus.DOMAIN_DOCUMENTS,
+                processed = processedCount,
+                total = totalToIndex.coerceAtLeast(processedCount),
+                statusText = finalStatus,
+            )
         }
 
         DocumentSyncStats(
-            scannedCandidates = eligible.size,
+            scannedCandidates = scannedCandidates,
             indexedCount = indexedCount,
             removedCount = removedCount,
             totalIndexed = docDao.count(),
@@ -374,15 +597,31 @@ object DocumentContentIndexer {
         return "$prefix$slice$suffix"
     }
 
-    private fun extractPlainText(context: Context, file: IndexedFileEntity): String {
-        val stream = runCatching {
-            context.contentResolver.openInputStream(Uri.parse(file.uriString))
+    private fun openDocumentInputStream(context: Context, file: IndexedFileEntity): InputStream? {
+        return runCatching {
+            val uri = Uri.parse(file.uriString)
+            if (uri.scheme.equals("file", ignoreCase = true)) {
+                null
+            } else {
+                context.contentResolver.openInputStream(uri)
+            }
         }.getOrNull() ?: file.path?.let { p ->
             runCatching {
                 val f = File(p)
                 if (f.isFile && f.canRead()) f.inputStream() else null
             }.getOrNull()
-        } ?: return ""
+        }
+    }
+
+    private fun extractOfficeXmlText(context: Context, file: IndexedFileEntity, extension: String): String {
+        val stream = openDocumentInputStream(context, file) ?: return ""
+        return stream.use { input ->
+            extractXmlTextFromZip(input, extension, MAX_EXTRACTED_CHARS)
+        }
+    }
+
+    private fun extractPlainText(context: Context, file: IndexedFileEntity): String {
+        val stream = openDocumentInputStream(context, file) ?: return ""
 
         return runCatching {
             stream.use { input ->
@@ -407,7 +646,12 @@ object DocumentContentIndexer {
         recognizer: TextRecognizer,
     ): String {
         val pfd: ParcelFileDescriptor = runCatching {
-            context.contentResolver.openFileDescriptor(Uri.parse(file.uriString), "r")
+            val uri = Uri.parse(file.uriString)
+            if (uri.scheme.equals("file", ignoreCase = true)) {
+                null
+            } else {
+                context.contentResolver.openFileDescriptor(uri, "r")
+            }
         }.getOrNull() ?: file.path?.let { p ->
             runCatching {
                 val f = File(p)

@@ -41,8 +41,6 @@
     <string name="settings_section_flashlight">Φακός</string>
     <string name="flashlight_options_title">Επιλογές φακού</string>
     <string name="flashlight_options_desc">Προσαρμόστε το ξεθώριασμα και άλλες ρυθμίσεις</string>
-    <string name="setting_pitch_black_theme_title">Μαύρο θέμα</string>
-    <string name="setting_pitch_black_theme_desc">Χρησιμοποιήστε καθαρό μαύρο φόντο σε σκοτεινή λειτουργία</string>
     <string name="settings_section_haptic">Απτική Ανάδραση</string>
     <string name="button_remap_section_long_press">Remap Long Press</string>
     <string name="screen_off">Απενεργοποίηση οθόνης</string>
@@ -933,7 +931,6 @@
         <item>timeout</item>
     </string-array>
     <string name="label_keyboard_always_dark">Πάντα σκοτεινό θέμα</string>
-    <string name="label_keyboard_pitch_black">Κατάμαυρο θέμα</string>
     <string name="label_keyboard_clipboard_enabled">Ιστορικό πρόχειρου</string>
     <string name="label_keyboard_long_press_symbols">Long press for symbols</string>
     <string name="label_keyboard_accented_characters">Accented characters</string>

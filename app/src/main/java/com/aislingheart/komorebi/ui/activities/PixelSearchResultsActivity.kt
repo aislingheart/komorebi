@@ -98,6 +98,8 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -161,6 +163,7 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
@@ -208,6 +211,8 @@ import com.aislingheart.komorebi.domain.model.NotificationApp
 import com.aislingheart.komorebi.assistant.AssistantMemoryRepository
 import com.aislingheart.komorebi.assistant.AssistantTts
 import com.aislingheart.komorebi.assistant.tools.AssistantToolRegistry
+import com.aislingheart.komorebi.search.SearchSectionKind
+import com.aislingheart.komorebi.search.SearchSectionOrderResolver
 import com.aislingheart.komorebi.search.SearchTopTargetInput
 import com.aislingheart.komorebi.search.SearchTopTargetResolver
 import com.aislingheart.komorebi.search.TopSearchTarget
@@ -249,12 +254,14 @@ import com.aislingheart.komorebi.search.AppFunctionItem
 import com.aislingheart.komorebi.search.DiscoveredShortcut
 import com.aislingheart.komorebi.assistant.AssistantRoutine
 import com.aislingheart.komorebi.assistant.RoutineRepository
+import com.aislingheart.komorebi.assistant.RoutinesEngine
 import com.aislingheart.komorebi.assistant.TasksRepository
 import com.aislingheart.komorebi.search.ActionSheetTarget
 import com.aislingheart.komorebi.search.AliasTargetKind
 import com.aislingheart.komorebi.search.CustomAlias
 import com.aislingheart.komorebi.search.CustomAliasRepository
 import com.aislingheart.komorebi.search.EntityRouteItem
+import com.aislingheart.komorebi.search.FrequentAppTile
 import com.aislingheart.komorebi.search.InternalCommandItem
 import com.aislingheart.komorebi.search.PrefixSuggestion
 import com.aislingheart.komorebi.search.SearchProvider
@@ -269,11 +276,11 @@ import com.aislingheart.komorebi.ui.activities.PixelSearchbarSettingsActivity
 import com.aislingheart.komorebi.ui.components.search.AliasesAndHiddenManagerDialog
 import com.aislingheart.komorebi.ui.components.search.AssignAliasDialog
 import com.aislingheart.komorebi.ui.components.search.InlineRoutineRunnerCard
+import com.aislingheart.komorebi.ui.components.search.NowModeDashboard
 import com.aislingheart.komorebi.ui.components.search.RoutineBuilderDialog
 import com.aislingheart.komorebi.ui.components.search.UniversalLocalClipboardSection
 import com.aislingheart.komorebi.ui.components.search.UniversalLocalMemoriesSection
 import com.aislingheart.komorebi.ui.components.search.UniversalLocalTasksSection
-import com.aislingheart.komorebi.ui.components.search.ZeroQueryNowStrip
 import com.aislingheart.komorebi.ui.core.cards.FeatureCard
 import com.aislingheart.komorebi.ui.core.containers.RoundedCardContainer
 import com.aislingheart.komorebi.ui.modifiers.BlurDirection
@@ -403,7 +410,6 @@ class PixelSearchResultsActivity : ComponentActivity() {
 
         setContent {
             val repository = remember { SettingsRepository(this) }
-            val isPitchBlack by repository.isPitchBlackThemeEnabled.collectAsState(initial = false)
             var ripplePrefEnabled by remember { mutableStateOf(isGestureRippleEnabled(this@PixelSearchResultsActivity)) }
 
             LaunchedEffect(repository) {
@@ -430,7 +436,7 @@ class PixelSearchResultsActivity : ComponentActivity() {
             androidx.compose.runtime.CompositionLocalProvider(
                 LocalGestureRippleController provides rippleController,
             ) {
-                KomorebiTheme(pitchBlackTheme = isPitchBlack) {
+                KomorebiTheme {
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
@@ -582,10 +588,12 @@ fun PixelSearchResultsScreen(
         repository.observeKeyChanges().collect { key ->
             if (key == null ||
                 key.startsWith("pixel_search_") ||
+                key == SettingsRepository.KEY_PIXEL_SEARCH_INITIAL_MODE ||
+                key == SettingsRepository.KEY_PIXEL_SEARCH_FLAT_RESULTS ||
+                key == SettingsRepository.KEY_ZERO_QUERY_NOW_ENABLED ||
                 key.startsWith("voice_") ||
                 key == SettingsRepository.KEY_USE_BLUR ||
                 key == SettingsRepository.KEY_USE_RIPPLE ||
-                key == SettingsRepository.KEY_PITCH_BLACK_THEME_ENABLED ||
                 key.startsWith("haptic_") ||
                 key == SettingsRepository.KEY_ENABLE_UNSUPPORTED_FEATURES ||
                 key == SettingsRepository.KEY_SHOW_LEGACY_FEATURES ||
@@ -789,6 +797,8 @@ fun PixelSearchResultsScreen(
             ),
         )
     }
+    var savedRoutines by remember { mutableStateOf<List<AssistantRoutine>>(emptyList()) }
+    var nowModeFallbackApps by remember { mutableStateOf<List<FrequentAppTile>>(emptyList()) }
     var mediaRefreshTick by remember { mutableIntStateOf(0) }
     var customDataRefreshTick by remember { mutableIntStateOf(0) }
     var showRoutineBuilder by remember { mutableStateOf(false) }
@@ -1029,7 +1039,8 @@ fun PixelSearchResultsScreen(
     val maxResults = remember(settingsRefreshNonce) {
         repository.getPixelSearchMaxResults().let { if (it <= 0) Int.MAX_VALUE else it }
     }
-    val hideInitialResults = remember(settingsRefreshNonce) { repository.isPixelSearchHideInitialResultsEnabled() }
+    val initialMode = remember(settingsRefreshNonce) { repository.getPixelSearchInitialMode() }
+    val flatResultsEnabled = remember(settingsRefreshNonce) { repository.isPixelSearchFlatResultsEnabled() }
     val notificationsSearchEnabled = remember(settingsRefreshNonce) { repository.isPixelSearchResultNotificationsEnabled() }
     LaunchedEffect(typoToleranceEnabled) {
         FuzzySearchUtil.setTypoToleranceEnabled(typoToleranceEnabled)
@@ -1065,10 +1076,13 @@ fun PixelSearchResultsScreen(
         }
     }
 
-    LaunchedEffect(mediaRefreshTick, settingsRefreshNonce, customDataRefreshTick) {
-        val enabled = repository.getBoolean(SettingsRepository.KEY_ZERO_QUERY_NOW_ENABLED, true)
-        if (!enabled) {
+    LaunchedEffect(mediaRefreshTick, settingsRefreshNonce, customDataRefreshTick, initialMode) {
+        savedRoutines = withContext(Dispatchers.IO) {
+            runCatching { RoutineRepository.list(context) }.getOrDefault(emptyList())
+        }
+        if (initialMode != SettingsRepository.INITIAL_MODE_NOW) {
             zeroQueryNowState = ZeroQueryNowState(null, emptyList(), null, emptyList(), "")
+            nowModeFallbackApps = emptyList()
             return@LaunchedEffect
         }
         if (mediaRefreshTick > 0) {
@@ -1077,6 +1091,41 @@ fun PixelSearchResultsScreen(
         zeroQueryNowState = runCatching {
             ZeroQueryNowProvider.loadState(context)
         }.getOrDefault(ZeroQueryNowState(null, emptyList(), null, emptyList(), ""))
+        nowModeFallbackApps = withContext(Dispatchers.IO) {
+            runCatching {
+                val launchable = SearchIndex.ensureApps(context)
+                val rankContext = SearchContextRanker.snapshot(context)
+                val hiddenIds = CustomAliasRepository.listHiddenIds(context)
+                val now = System.currentTimeMillis()
+                val hourBucket = SearchUsageTracker.currentHourBucket(now)
+                launchable
+                    .asSequence()
+                    .filter { !hiddenIds.contains("app:${it.packageName}") }
+                    .map { app ->
+                        app to (
+                            SearchUsageTracker.boostWithNow(
+                                context = context,
+                                key = SearchUsageTracker.appKey(app.packageName),
+                                now = now,
+                                hourBucket = hourBucket,
+                            ) + SearchContextRanker.boostForApp(rankContext, app.packageName)
+                        )
+                    }
+                    .sortedWith(
+                        compareByDescending<Pair<IndexedAppEntry, Int>> { it.second }
+                            .thenBy { it.first.lowerName },
+                    )
+                    .take(8)
+                    .map { (app, _) ->
+                        FrequentAppTile(
+                            packageName = app.packageName,
+                            appName = app.appName,
+                            icon = AppUtil.getCachedAppIcon(context, app.packageName),
+                        )
+                    }
+                    .toList()
+            }.getOrDefault(emptyList())
+        }
     }
 
     LaunchedEffect(Unit) {
@@ -1931,8 +1980,13 @@ fun PixelSearchResultsScreen(
         matchingToolActions,
         matchingSnippets,
         matchingQuicklinks,
+        matchingCustomAliases,
+        matchingRoutines,
+        universalLocalResults,
         scopedPhotos,
         reachabilityLayout,
+        flatResultsEnabled,
+        initialMode,
     ) {
         if (!userHasScrolled && (listState.firstVisibleItemIndex != 0 || listState.firstVisibleItemScrollOffset != 0)) {
             listState.scrollToItem(0)
@@ -2034,6 +2088,11 @@ fun PixelSearchResultsScreen(
             hasAppFunctions = activeScope == null && appFunctions.isNotEmpty(),
             hasMatchingProviders = activeScope == null && matchingProviders.isNotEmpty(),
             isWebEnabled = isWebEnabled,
+            hasCustomAliases = activeScope == null && matchingCustomAliases.isNotEmpty(),
+            hasRoutines = activeScope == null && matchingRoutines.isNotEmpty(),
+            hasLocalTasks = activeScope == null && universalLocalResults.taskHits.isNotEmpty(),
+            hasLocalMemories = activeScope == null && universalLocalResults.memoryHits.isNotEmpty(),
+            hasLocalClipboard = activeScope == null && universalLocalResults.clipboardHits.isNotEmpty(),
         ),
     )
 
@@ -2107,6 +2166,78 @@ fun PixelSearchResultsScreen(
         }
     }
 
+    fun openAppActionSheet(app: PixelSearchResultItem.AppItem) {
+        val pkgShortcuts = SearchIndex.peek()?.shortcuts
+            ?.filter { it.packageName == app.packageName }
+            .orEmpty()
+        val targetId = "app:${app.packageName}"
+        activeActionSheetTarget = ActionSheetTarget.AppTarget(
+            app = app,
+            shortcuts = pkgShortcuts,
+            isFrozen = com.aislingheart.komorebi.utils.FreezeManager.isAppFrozen(context, app.packageName),
+            isPinned = CustomAliasRepository.isPinned(context, targetId),
+            currentAlias = CustomAliasRepository.getAliasForTarget(context, targetId),
+        )
+    }
+
+    fun runRoutineQuick(routine: AssistantRoutine) {
+        if (routine.steps.isEmpty()) {
+            assistantFeedback = AssistantFeedback(false, "Routine '${routine.name}' has no steps")
+            return
+        }
+        scope.launch {
+            val results = withContext(Dispatchers.IO) {
+                RoutinesEngine.run(context.applicationContext, routine)
+            }
+            val succeeded = results.count { it.success }
+            val allOk = results.isNotEmpty() && succeeded == results.size
+            assistantFeedback = AssistantFeedback(
+                success = allOk,
+                message = if (allOk) {
+                    "Ran '${routine.name}': $succeeded/${results.size} steps completed"
+                } else {
+                    "Ran '${routine.name}': $succeeded/${results.size} steps succeeded"
+                },
+            )
+        }
+    }
+
+    fun executeCustomAlias(aliasItem: CustomAlias) {
+        when (aliasItem.kind) {
+            AliasTargetKind.APP -> {
+                val pkg = aliasItem.targetId.removePrefix("app:")
+                launchApp(context, pkg)
+                onFinish()
+            }
+            AliasTargetKind.ROUTINE -> {
+                val routineId = aliasItem.targetId.removePrefix("routine:")
+                val routine = RoutineRepository.find(context, routineId)
+                if (routine != null) {
+                    matchingRoutines = listOf(routine) + matchingRoutines.filterNot { it.id == routine.id }
+                    runRoutineQuick(routine)
+                }
+            }
+            else -> {
+                queryState.value = aliasItem.targetTitle
+            }
+        }
+    }
+
+    fun toggleLocalTask(task: com.aislingheart.komorebi.assistant.AssistantTask) {
+        val updated = TasksRepository.toggleCompleted(context, task.id)
+        if (updated != null) {
+            universalLocalResults = universalLocalResults.copy(
+                taskHits = universalLocalResults.taskHits.map {
+                    if (it.id == updated.id) updated else it
+                },
+            )
+            assistantFeedback = AssistantFeedback(
+                true,
+                if (updated.done) "Completed \"${updated.title}\"" else "Reopened \"${updated.title}\"",
+            )
+        }
+    }
+
     fun executeHighlightedTopResult() {
         when (topTarget) {
             TopSearchTarget.NONE -> Unit
@@ -2149,12 +2280,24 @@ fun PixelSearchResultsScreen(
                 onFinish()
             }
 
+            TopSearchTarget.CUSTOM_ALIAS -> {
+                val aliasItem = matchingCustomAliases.firstOrNull() ?: return
+                keyboardController?.hide()
+                executeCustomAlias(aliasItem)
+            }
+
             TopSearchTarget.INTERNAL_COMMAND -> {
                 val cmd = internalCommands.firstOrNull() ?: return
                 keyboardController?.hide()
                 SearchUsageTracker.record(context, SearchUsageTracker.suggestionKey("command", cmd.id))
                 cmd.onExecute(context)
                 if (cmd.closesSearchUi) onFinish()
+            }
+
+            TopSearchTarget.ROUTINE -> {
+                val routine = matchingRoutines.firstOrNull() ?: return
+                keyboardController?.hide()
+                runRoutineQuick(routine)
             }
 
             TopSearchTarget.TOOL_ACTION -> {
@@ -2227,6 +2370,27 @@ fun PixelSearchResultsScreen(
                 val file = fileResults.firstOrNull() ?: return
                 keyboardController?.hide()
                 launchFile(context, file)
+                onFinish()
+            }
+
+            TopSearchTarget.LOCAL_TASK -> {
+                val task = universalLocalResults.taskHits.firstOrNull() ?: return
+                keyboardController?.hide()
+                toggleLocalTask(task)
+            }
+
+            TopSearchTarget.LOCAL_MEMORY -> {
+                val mem = universalLocalResults.memoryHits.firstOrNull() ?: return
+                keyboardController?.hide()
+                copyPlainText(mem.key, mem.value, "Copied ${mem.key}")
+                assistantFeedback = AssistantFeedback(true, "Copied \"${mem.key}\"")
+            }
+
+            TopSearchTarget.LOCAL_CLIPBOARD -> {
+                val entry = universalLocalResults.clipboardHits.firstOrNull() ?: return
+                keyboardController?.hide()
+                ClipboardHistoryManager.copyEntry(context, entry)
+                Toast.makeText(context, "Copied from clipboard history", Toast.LENGTH_SHORT).show()
                 onFinish()
             }
 
@@ -2422,7 +2586,11 @@ fun PixelSearchResultsScreen(
 
                 is InlineOverlayMode.Search -> {
             val listBottomPadding = searchBarHeightDp + 24.dp
-            val initialResultsHidden = hideInitialResults && activeScope == null && settledQuery.isBlank()
+            val isBlankHome = settledQuery.isBlank() && activeScope == null && overlayMode is InlineOverlayMode.Search
+            val initialResultsHidden = isBlankHome && initialMode == SettingsRepository.INITIAL_MODE_EMPTY
+            val isNowModeActive = isBlankHome && initialMode == SettingsRepository.INITIAL_MODE_NOW
+            val isDefaultResultsMode = isBlankHome && initialMode == SettingsRepository.INITIAL_MODE_RESULTS
+            val isFlatSearchActive = flatResultsEnabled && activeScope == null && settledQuery.isNotBlank()
             Box(
                 modifier = Modifier
                     .fillMaxSize()
@@ -2455,7 +2623,7 @@ fun PixelSearchResultsScreen(
                         top = statusBarHeight + 14.dp,
                         bottom = listBottomPadding,
                     ),
-                    verticalArrangement = Arrangement.spacedBy(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(if (isFlatSearchActive) 8.dp else 16.dp),
                 ) {
                 assistantFeedback?.let { feedback ->
                     item(key = "assistant_feedback_section") {
@@ -2702,17 +2870,25 @@ fun PixelSearchResultsScreen(
                     }
                 }
 
-                if (settledQuery.isBlank() && activeScope == null &&
-                    overlayMode is InlineOverlayMode.Search && !hideInitialResults &&
-                    zeroQueryNowState.hasContent
-                ) {
-                    item(key = "zero_query_now_strip") {
-                        ZeroQueryNowStrip(
+                if (isNowModeActive) {
+                    item(key = "now_mode_dashboard") {
+                        NowModeDashboard(
                             state = zeroQueryNowState,
                             containerColor = normalCardColor,
                             onLaunchApp = { pkg ->
                                 launchApp(context, pkg)
                                 onFinish()
+                            },
+                            onLongPressApp = { tile ->
+                                openAppActionSheet(
+                                    PixelSearchResultItem.AppItem(
+                                        appName = tile.appName,
+                                        packageName = tile.packageName,
+                                        icon = tile.icon,
+                                        isSystemApp = false,
+                                        isFrozen = false,
+                                    ),
+                                )
                             },
                             onChipFeedback = { msg ->
                                 assistantFeedback = AssistantFeedback(true, msg)
@@ -2720,6 +2896,115 @@ fun PixelSearchResultsScreen(
                             onRefreshMedia = {
                                 mediaRefreshTick++
                             },
+                            onOpenIndexStatus = {
+                                runCatching {
+                                    context.startActivity(
+                                        Intent(context, IndexControlActivity::class.java).apply {
+                                            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                        },
+                                    )
+                                }
+                                onFinish()
+                            },
+                            onOpenRoutines = {
+                                editingRoutine = null
+                                showRoutineBuilder = true
+                            },
+                            routines = savedRoutines,
+                            onRunRoutine = { routine ->
+                                runRoutineQuick(routine)
+                            },
+                            onOpenRoutineBuilder = {
+                                editingRoutine = null
+                                showRoutineBuilder = true
+                            },
+                            clipboardContent = if (!clipboardCardDismissed) clipboardContent else null,
+                            onClipboardOpenUrl = { url ->
+                                HapticUtil.performVirtualKeyHaptic(view)
+                                runCatching {
+                                    context.startActivity(
+                                        Intent(Intent.ACTION_VIEW, Uri.parse(url)).apply {
+                                            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                        },
+                                    )
+                                }
+                            },
+                            onClipboardCopy = { label, value ->
+                                HapticUtil.performVirtualKeyHaptic(view)
+                                copyPlainText(label, value, "Copied $value")
+                                assistantFeedback = AssistantFeedback(true, "Copied $value")
+                            },
+                            onClipboardSaveLink = { url, host ->
+                                HapticUtil.performVirtualKeyHaptic(view)
+                                QuicklinksRepository.save(
+                                    context,
+                                    Quicklink(
+                                        id = "clip_" + System.currentTimeMillis(),
+                                        name = host,
+                                        urlTemplate = url,
+                                        iconName = "link",
+                                    ),
+                                )
+                                launcherDataVersion++
+                                assistantFeedback = AssistantFeedback(true, "Saved $host to Quicklinks")
+                            },
+                            onClipboardShowQr = { text ->
+                                HapticUtil.performVirtualKeyHaptic(view)
+                                qrDialogText = text
+                            },
+                            onClipboardCall = { number ->
+                                HapticUtil.performVirtualKeyHaptic(view)
+                                runCatching {
+                                    context.startActivity(
+                                        Intent(Intent.ACTION_DIAL, Uri.parse("tel:$number")).apply {
+                                            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                        },
+                                    )
+                                }
+                            },
+                            onClipboardText = { number ->
+                                HapticUtil.performVirtualKeyHaptic(view)
+                                runCatching {
+                                    context.startActivity(
+                                        Intent(Intent.ACTION_SENDTO, Uri.parse("smsto:$number")).apply {
+                                            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                        },
+                                    )
+                                }
+                            },
+                            onClipboardCompose = { address ->
+                                HapticUtil.performVirtualKeyHaptic(view)
+                                runCatching {
+                                    context.startActivity(
+                                        Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:$address")).apply {
+                                            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                        },
+                                    )
+                                }
+                            },
+                            onClipboardUseColor = { code ->
+                                HapticUtil.performVirtualKeyHaptic(view)
+                                clipboardCardDismissed = true
+                                queryState.value = code
+                            },
+                            onClipboardDismiss = {
+                                HapticUtil.performVirtualKeyHaptic(view)
+                                clipboardCardDismissed = true
+                            },
+                            onSaveQuicklink = { url, label ->
+                                QuicklinksRepository.save(
+                                    context,
+                                    Quicklink(
+                                        id = "now_" + System.currentTimeMillis(),
+                                        name = label,
+                                        urlTemplate = url,
+                                        iconName = "link",
+                                    ),
+                                )
+                                launcherDataVersion++
+                                assistantFeedback = AssistantFeedback(true, "Saved $label to Quicklinks")
+                            },
+                            fallbackApps = nowModeFallbackApps,
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .animateItem(),
@@ -2727,10 +3012,7 @@ fun PixelSearchResultsScreen(
                     }
                 }
 
-                if (settledQuery.isBlank() && activeScope == null &&
-                    overlayMode is InlineOverlayMode.Search && !hideInitialResults &&
-                    clipboardContent != null && !clipboardCardDismissed
-                ) {
+                if (isDefaultResultsMode && clipboardContent != null && !clipboardCardDismissed) {
                     item(key = "clipboard_actions_section") {
                         val clip = clipboardContent
                         if (clip != null) {
@@ -2817,8 +3099,8 @@ fun PixelSearchResultsScreen(
                     }
                 }
 
-                // STAGE 1: EMPTY QUERY — RAYCAST / VICINAE VERTICAL COMMAND LIST
-                if (activeScope == null && settledQuery.isBlank()) {
+                // STAGE 1: EMPTY QUERY — RAYCAST / VICINAE VERTICAL COMMAND LIST (Show results mode only)
+                if (isDefaultResultsMode) {
                     val orderedBuiltInActions = builtInActions.take(maxResults).inReachabilityOrder(reachabilityLayout)
                     if (!reachabilityLayout) {
                         item(key = "core_tools_header") {
@@ -2922,577 +3204,7 @@ fun PixelSearchResultsScreen(
                     }
                 }
 
-                // STAGE 1: LIVE CALCULATOR / CONVERTER / TIMEZONE
-                if (activeScope == null && calcResult != null) {
-                    item(key = "calc_section") {
-                        val isTopmost = topTarget == TopSearchTarget.CALCULATOR
-                        Column(
-                            modifier = Modifier.fillMaxWidth().animateItem(),
-                            verticalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            SearchSectionHeader(calcResult.category)
-                            RoundedCardContainer {
-                                Surface(
-                                    color = if (isTopmost) highlightColor else normalCardColor,
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .clickable {
-                                            HapticUtil.performVirtualKeyHaptic(view)
-                                            copyPlainText("Calculator Result", calcResult.copyValue, "Copied ${calcResult.formattedResult}")
-                                            onFinish()
-                                        },
-                                ) {
-                                    Row(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .padding(horizontal = 16.dp, vertical = 14.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(14.dp),
-                                    ) {
-                                        Surface(
-                                            shape = RoundedCornerShape(12.dp),
-                                            color = MaterialTheme.colorScheme.primary.copy(alpha = 0.14f),
-                                            modifier = Modifier.size(40.dp),
-                                        ) {
-                                            Box(contentAlignment = Alignment.Center) {
-                                                Icon(
-                                                    painter = painterResource(R.drawable.rounded_calculate_24),
-                                                    contentDescription = null,
-                                                    tint = MaterialTheme.colorScheme.primary,
-                                                    modifier = Modifier.size(22.dp),
-                                                )
-                                            }
-                                        }
-                                        Column(modifier = Modifier.weight(1f)) {
-                                            Text(
-                                                text = calcResult.formattedResult,
-                                                style = MaterialTheme.typography.titleLarge,
-                                                fontWeight = FontWeight.Bold,
-                                                color = MaterialTheme.colorScheme.onSurface,
-                                                maxLines = 2,
-                                                overflow = TextOverflow.Ellipsis,
-                                            )
-                                            Text(
-                                                text = "${calcResult.expression} • ${calcResult.subtitle}",
-                                                style = MaterialTheme.typography.bodySmall,
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                maxLines = 2,
-                                                overflow = TextOverflow.Ellipsis,
-                                            )
-                                        }
-                                        Surface(
-                                            shape = RoundedCornerShape(8.dp),
-                                            color = MaterialTheme.colorScheme.primaryContainer,
-                                        ) {
-                                            Text(
-                                                text = "Copy",
-                                                style = MaterialTheme.typography.labelSmall,
-                                                fontWeight = FontWeight.SemiBold,
-                                                color = MaterialTheme.colorScheme.onPrimaryContainer,
-                                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                                            )
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-
-                // FEATURE 4: CUSTOM ALIASES & INLINE ROUTINES
-                if (activeScope == null && matchingCustomAliases.isNotEmpty()) {
-                    item(key = "custom_aliases_section") {
-                        Column(
-                            modifier = Modifier.fillMaxWidth().animateItem(),
-                            verticalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            SearchSectionHeader("Custom Aliases")
-                            RoundedCardContainer {
-                                matchingCustomAliases.forEach { aliasItem ->
-                                    RaycastCommandRow(
-                                        title = aliasItem.targetTitle,
-                                        subtitle = "Trigger alias: ${aliasItem.alias}",
-                                        badge = aliasItem.alias,
-                                        iconRes = R.drawable.rounded_label_24,
-                                        containerColor = normalCardColor,
-                                        onClick = {
-                                            HapticUtil.performVirtualKeyHaptic(view)
-                                            when (aliasItem.kind) {
-                                                AliasTargetKind.APP -> {
-                                                    val pkg = aliasItem.targetId.removePrefix("app:")
-                                                    launchApp(context, pkg)
-                                                    onFinish()
-                                                }
-                                                AliasTargetKind.ROUTINE -> {
-                                                    val routineId = aliasItem.targetId.removePrefix("routine:")
-                                                    val routine = RoutineRepository.find(context, routineId)
-                                                    if (routine != null) {
-                                                        matchingRoutines = listOf(routine) +
-                                                            matchingRoutines.filterNot { it.id == routine.id }
-                                                    }
-                                                }
-                                                else -> {
-                                                    queryState.value = aliasItem.targetTitle
-                                                }
-                                            }
-                                        },
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
-
-                if (activeScope == null && matchingRoutines.isNotEmpty()) {
-                    item(key = "routines_section") {
-                        Column(
-                            modifier = Modifier.fillMaxWidth().animateItem(),
-                            verticalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            SearchSectionHeader("Routines")
-                            matchingRoutines.forEach { routine ->
-                                InlineRoutineRunnerCard(
-                                    routine = routine,
-                                    alias = CustomAliasRepository.getAliasForTarget(context, "routine:${routine.id}"),
-                                    containerColor = normalCardColor,
-                                    onEdit = {
-                                        editingRoutine = routine
-                                        showRoutineBuilder = true
-                                    },
-                                    onCompleted = { ok, msg ->
-                                        assistantFeedback = AssistantFeedback(ok, msg)
-                                    },
-                                )
-                            }
-                        }
-                    }
-                }
-
-                // FEATURE 2: UNIVERSAL LOCAL FTS4 (TASKS, MEMORIES, CLIPBOARD)
-                if (activeScope == null && universalLocalResults.taskHits.isNotEmpty()) {
-                    item(key = "local_fts_tasks_section") {
-                        UniversalLocalTasksSection(
-                            tasks = universalLocalResults.taskHits,
-                            containerColor = normalCardColor,
-                            onToggleTask = { task ->
-                                val updated = TasksRepository.toggleCompleted(context, task.id)
-                                if (updated != null) {
-                                    universalLocalResults = universalLocalResults.copy(
-                                        taskHits = universalLocalResults.taskHits.map {
-                                            if (it.id == updated.id) updated else it
-                                        },
-                                    )
-                                    assistantFeedback = AssistantFeedback(
-                                        true,
-                                        if (updated.done) "Completed \"${updated.title}\"" else "Reopened \"${updated.title}\"",
-                                    )
-                                }
-                            },
-                            onDeleteTask = { task ->
-                                TasksRepository.delete(context, task.id)
-                                universalLocalResults = universalLocalResults.copy(
-                                    taskHits = universalLocalResults.taskHits.filterNot { it.id == task.id },
-                                )
-                            },
-                            modifier = Modifier.fillMaxWidth().animateItem(),
-                        )
-                    }
-                }
-
-                if (activeScope == null && universalLocalResults.memoryHits.isNotEmpty()) {
-                    item(key = "local_fts_memories_section") {
-                        UniversalLocalMemoriesSection(
-                            memories = universalLocalResults.memoryHits,
-                            containerColor = normalCardColor,
-                            onCopyMemory = { mem ->
-                                copyPlainText(mem.key, mem.value, "Copied ${mem.key}")
-                                assistantFeedback = AssistantFeedback(true, "Copied \"${mem.key}\"")
-                            },
-                            onForgetMemory = { mem ->
-                                com.aislingheart.komorebi.assistant.AssistantMemoryRepository.forget(context, mem.key)
-                                universalLocalResults = universalLocalResults.copy(
-                                    memoryHits = universalLocalResults.memoryHits.filterNot { it.key == mem.key },
-                                )
-                                assistantFeedback = AssistantFeedback(true, "Forgot \"${mem.key}\"")
-                            },
-                            modifier = Modifier.fillMaxWidth().animateItem(),
-                        )
-                    }
-                }
-
-                if (activeScope == null && universalLocalResults.clipboardHits.isNotEmpty()) {
-                    item(key = "local_fts_clipboard_section") {
-                        UniversalLocalClipboardSection(
-                            entries = universalLocalResults.clipboardHits,
-                            containerColor = normalCardColor,
-                            onCopyEntry = { entry ->
-                                ClipboardHistoryManager.copyEntry(context, entry)
-                                Toast.makeText(context, "Copied from clipboard history", Toast.LENGTH_SHORT).show()
-                                onFinish()
-                            },
-                            onTogglePin = { entry ->
-                                ClipboardHistoryManager.togglePin(context, entry.id)
-                                universalLocalResults = universalLocalResults.copy(
-                                    clipboardHits = universalLocalResults.clipboardHits.map {
-                                        if (it.id == entry.id) it.copy(pinned = !it.pinned) else it
-                                    },
-                                )
-                            },
-                            modifier = Modifier.fillMaxWidth().animateItem(),
-                        )
-                    }
-                }
-
-                // STAGE 1: MATCHING BUILT-IN LAUNCHER TOOLS
-                if (activeScope == null && matchingToolActions.isNotEmpty()) {
-                    item(key = "tools_section") {
-                        Column(
-                            modifier = Modifier.fillMaxWidth().animateItem(),
-                            verticalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            SearchSectionHeader(
-                                    if (matchingToolActions.any { it.id.startsWith("assistant_") || it.id.startsWith("tool_") }) {
-                                        "Assistant"
-                                    } else {
-                                        "Launcher Tools"
-                                    },
-                                )
-                            RoundedCardContainer {
-                                matchingToolActions.withIndex().toList().inReachabilityOrder(reachabilityLayout).forEach { (origIndex, action) ->
-                                    val isTopmost = origIndex == 0 && topTarget == TopSearchTarget.TOOL_ACTION
-                                    RaycastCommandRow(
-                                        title = action.title,
-                                        subtitle = action.subtitle,
-                                        badge = action.badge,
-                                        iconRes = action.iconRes,
-                                        containerColor = if (isTopmost) highlightColor else normalCardColor,
-                                        onClick = { executeBuiltInAction(action) },
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
-
-                // STAGE 1: MATCHING TEXT SNIPPETS
-                if (activeScope == null && matchingSnippets.isNotEmpty()) {
-                    item(key = "snippets_section") {
-                        Column(
-                            modifier = Modifier.fillMaxWidth().animateItem(),
-                            verticalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            SearchSectionHeader("Snippets")
-                            RoundedCardContainer {
-                                matchingSnippets.withIndex().toList().inReachabilityOrder(reachabilityLayout).forEach { (origIndex, snippet) ->
-                                    val isTopmost = origIndex == 0 && topTarget == TopSearchTarget.SNIPPET
-                                    val preview = remember(snippet.id, snippet.content) {
-                                        SnippetsRepository.expandContent(snippet.content).replace("\n", " ")
-                                    }
-                                    RaycastCommandRow(
-                                        title = snippet.name,
-                                        subtitle = preview,
-                                        badge = snippet.keyword.ifBlank { "Snippet" },
-                                        iconRes = R.drawable.rounded_edit_note_24,
-                                        containerColor = if (isTopmost) highlightColor else normalCardColor,
-                                        onClick = {
-                                            HapticUtil.performVirtualKeyHaptic(view)
-                                            SearchUsageTracker.record(context, SearchUsageTracker.suggestionKey("snippet", snippet.id))
-                                            val expanded = SnippetsRepository.expandAndCopy(context, snippet)
-                                            Toast.makeText(context, "Copied snippet: ${expanded.take(40)}", Toast.LENGTH_SHORT).show()
-                                            onFinish()
-                                        },
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
-
-                // STAGE 1: MATCHING QUICKLINKS
-                if (activeScope == null && matchingQuicklinks.isNotEmpty()) {
-                    item(key = "quicklinks_section") {
-                        Column(
-                            modifier = Modifier.fillMaxWidth().animateItem(),
-                            verticalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            SearchSectionHeader("Quicklinks")
-                            RoundedCardContainer {
-                                matchingQuicklinks.withIndex().toList().inReachabilityOrder(reachabilityLayout).forEach { (origIndex, link) ->
-                                    val isTopmost = origIndex == 0 && topTarget == TopSearchTarget.QUICKLINK
-                                    val arg = remember(trimmedQuery, link.keyword) {
-                                        val parts = trimmedQuery.split(Regex("\\s+"), limit = 2)
-                                        if (link.keyword.isNotBlank() && parts[0].equals(link.keyword, ignoreCase = true) && parts.size > 1) {
-                                            parts[1]
-                                        } else {
-                                            ""
-                                        }
-                                    }
-                                    RaycastCommandRow(
-                                        title = if (arg.isNotBlank()) "${link.name}: $arg" else link.name,
-                                        subtitle = link.urlTemplate,
-                                        badge = link.keyword.ifBlank { "Link" },
-                                        iconRes = R.drawable.rounded_link_24,
-                                        containerColor = if (isTopmost) highlightColor else normalCardColor,
-                                        onClick = {
-                                            HapticUtil.performVirtualKeyHaptic(view)
-                                            SearchUsageTracker.record(context, SearchUsageTracker.suggestionKey("quicklink", link.id))
-                                            QuicklinksRepository.launch(context, link, arg)
-                                            onFinish()
-                                        },
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
-
-                // STAGE 1: PREFIX SCOPE SUGGESTION
-                if (activeScope == null && prefixSuggestion != null) {
-                    val suggestion = prefixSuggestion
-                    item(key = "prefix_scope_section") {
-                        val isTopmost = topTarget == TopSearchTarget.PREFIX_SCOPE
-                        Column(
-                            modifier = Modifier.fillMaxWidth().animateItem(),
-                            verticalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            SearchSectionHeader("Scope Search")
-                            RoundedCardContainer {
-                                FeatureCard(
-                                    title = "Search in ${suggestion.provider.title}",
-                                    description = if (isTopmost) {
-                                        "${suggestion.provider.subtitle} • Press Tab or Enter to lock scope"
-                                    } else {
-                                        "${suggestion.provider.subtitle} • Press Tab to lock scope"
-                                    },
-                                    isEnabled = true,
-                                    onToggle = {},
-                                    onClick = { enterScope(suggestion.provider) },
-                                    containerColor = if (isTopmost) highlightColor else normalCardColor,
-                                    iconRes = suggestion.provider.iconRes,
-                                    iconPainter = suggestion.provider.appIcon?.let { remember(it) { BitmapPainter(it) } },
-                                    hasIconBackground = suggestion.provider.appIcon == null,
-                                    showToggle = false,
-                                    hasMoreSettings = false,
-                                )
-                            }
-                        }
-                    }
-                }
-
-                // STAGE 1 / SETTINGS SCOPE: INTERNAL COMMANDS
-                if (internalCommands.isNotEmpty()) {
-                    item(key = "commands_section") {
-                        Column(
-                            modifier = Modifier.fillMaxWidth().animateItem(),
-                            verticalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            SearchSectionHeader("Komorebi Commands")
-                            RoundedCardContainer {
-                                internalCommands.withIndex().toList().inReachabilityOrder(reachabilityLayout).forEach { (origIndex, cmd) ->
-                                    val isTopmost = origIndex == 0 && topTarget == TopSearchTarget.INTERNAL_COMMAND
-                                    FeatureCard(
-                                        title = cmd.title,
-                                        description = cmd.description,
-                                        isEnabled = true,
-                                        onToggle = {},
-                                        onClick = {
-                                            HapticUtil.performVirtualKeyHaptic(view)
-                                            SearchUsageTracker.record(context, SearchUsageTracker.suggestionKey("command", cmd.id))
-                                            cmd.onExecute(context)
-                                            if (cmd.closesSearchUi) onFinish()
-                                        },
-                                        containerColor = if (isTopmost) highlightColor else normalCardColor,
-                                        iconRes = cmd.iconRes,
-                                        showToggle = false,
-                                        hasMoreSettings = true,
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
-
-                // STAGE 1: CONTEXTUAL ENTITY ROUTES (WORK / HOME / CALENDAR / CONTACTS)
-                if (activeScope == null && entityRoutes.isNotEmpty()) {
-                    item(key = "routes_section") {
-                        Column(
-                            modifier = Modifier.fillMaxWidth().animateItem(),
-                            verticalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            SearchSectionHeader("Directions & Places")
-                            RoundedCardContainer {
-                                entityRoutes.withIndex().toList().inReachabilityOrder(reachabilityLayout).forEach { (origIndex, route) ->
-                                    val isTopmost = origIndex == 0 && topTarget == TopSearchTarget.ENTITY_ROUTE
-                                    Surface(
-                                        color = if (isTopmost) highlightColor else normalCardColor,
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .clickable {
-                                                HapticUtil.performVirtualKeyHaptic(view)
-                                                runCatching { context.startActivity(route.navigationIntent) }
-                                                    .onFailure { runCatching { context.startActivity(route.mapIntent) } }
-                                                onFinish()
-                                            },
-                                    ) {
-                                        Column(
-                                            modifier = Modifier
-                                                .fillMaxWidth()
-                                                .padding(16.dp),
-                                            verticalArrangement = Arrangement.spacedBy(8.dp),
-                                        ) {
-                                            Row(
-                                                verticalAlignment = Alignment.CenterVertically,
-                                                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                                            ) {
-                                                Icon(
-                                                    painter = painterResource(R.drawable.rounded_location_on_24),
-                                                    contentDescription = null,
-                                                    tint = MaterialTheme.colorScheme.primary,
-                                                    modifier = Modifier.size(24.dp),
-                                                )
-                                                Column(modifier = Modifier.weight(1f)) {
-                                                    Text(
-                                                        text = route.label,
-                                                        style = MaterialTheme.typography.titleSmall,
-                                                        fontWeight = FontWeight.SemiBold,
-                                                        maxLines = 1,
-                                                        overflow = TextOverflow.Ellipsis,
-                                                    )
-                                                    Text(
-                                                        text = "${route.address} • ${route.sourceLabel}",
-                                                        style = MaterialTheme.typography.bodySmall,
-                                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                        maxLines = 2,
-                                                        overflow = TextOverflow.Ellipsis,
-                                                    )
-                                                }
-                                            }
-                                            Row(
-                                                modifier = Modifier.horizontalScroll(rememberScrollState()),
-                                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                            ) {
-                                                val options = route.navigationOptions.ifEmpty {
-                                                    listOf(
-                                                        com.aislingheart.komorebi.search.EntityNavigationOption(
-                                                            id = "default",
-                                                            label = "Navigate",
-                                                            intent = route.navigationIntent,
-                                                        ),
-                                                    )
-                                                }
-                                                options.forEach { option ->
-                                                    FilledTonalButton(
-                                                        onClick = {
-                                                            HapticUtil.performVirtualKeyHaptic(view)
-                                                            runCatching { context.startActivity(option.intent) }
-                                                                .onFailure { runCatching { context.startActivity(route.mapIntent) } }
-                                                            onFinish()
-                                                        },
-                                                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
-                                                    ) {
-                                                        Icon(
-                                                            painter = painterResource(R.drawable.rounded_navigation_24),
-                                                            contentDescription = null,
-                                                            modifier = Modifier.size(16.dp),
-                                                        )
-                                                        Spacer(modifier = Modifier.width(6.dp))
-                                                        Text(option.label, style = MaterialTheme.typography.labelMedium)
-                                                    }
-                                                }
-                                                OutlinedButton(
-                                                    onClick = {
-                                                        HapticUtil.performVirtualKeyHaptic(view)
-                                                        runCatching { context.startActivity(route.mapIntent) }
-                                                        onFinish()
-                                                    },
-                                                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
-                                                ) {
-                                                    Text("View Map", style = MaterialTheme.typography.labelMedium)
-                                                }
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-
-                // APPS
-                if (isAppsEnabled && appResults.isNotEmpty()) {
-                    item(key = "apps_section") {
-                        Column(
-                            modifier = Modifier.fillMaxWidth().animateItem(),
-                            verticalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            SearchSectionHeader(stringResource(R.string.pixel_search_section_apps))
-                            RoundedCardContainer {
-                                appResults.take(maxResults).withIndex().toList().inReachabilityOrder(reachabilityLayout).forEach { (origIndex, app) ->
-                                    val isTopmost = origIndex == 0 && topTarget == TopSearchTarget.APP
-                                    FeatureCard(
-                                        title = app.appName,
-                                        isEnabled = true,
-                                        onToggle = {},
-                                        onClick = {
-                                            HapticUtil.performVirtualKeyHaptic(view)
-                                            launchApp(context, app.packageName)
-                                            onFinish()
-                                        },
-                                        onLongClick = {
-                                            val pkgShortcuts = SearchIndex.peek()?.shortcuts
-                                                ?.filter { it.packageName == app.packageName }
-                                                .orEmpty()
-                                            val targetId = "app:${app.packageName}"
-                                            activeActionSheetTarget = ActionSheetTarget.AppTarget(
-                                                app = app,
-                                                shortcuts = pkgShortcuts,
-                                                isFrozen = com.aislingheart.komorebi.utils.FreezeManager.isAppFrozen(context, app.packageName),
-                                                isPinned = CustomAliasRepository.isPinned(context, targetId),
-                                                currentAlias = CustomAliasRepository.getAliasForTarget(context, targetId),
-                                            )
-                                        },
-                                        customTrailingContent = {
-                                            IconButton(
-                                                onClick = {
-                                                    HapticUtil.performVirtualKeyHaptic(view)
-                                                    val pkgShortcuts = SearchIndex.peek()?.shortcuts
-                                                        ?.filter { it.packageName == app.packageName }
-                                                        .orEmpty()
-                                                    val targetId = "app:${app.packageName}"
-                                                    activeActionSheetTarget = ActionSheetTarget.AppTarget(
-                                                        app = app,
-                                                        shortcuts = pkgShortcuts,
-                                                        isFrozen = com.aislingheart.komorebi.utils.FreezeManager.isAppFrozen(context, app.packageName),
-                                                        isPinned = CustomAliasRepository.isPinned(context, targetId),
-                                                        currentAlias = CustomAliasRepository.getAliasForTarget(context, targetId),
-                                                    )
-                                                },
-                                            ) {
-                                                Icon(
-                                                    painter = painterResource(R.drawable.rounded_more_vert_24),
-                                                    contentDescription = "App actions",
-                                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                    modifier = Modifier.size(18.dp),
-                                                )
-                                            }
-                                        },
-                                        containerColor = if (isTopmost) highlightColor else normalCardColor,
-                                        showToggle = false,
-                                        hasMoreSettings = false,
-                                        iconPainter = if (app.icon != null) {
-                                            BitmapPainter(app.icon)
-                                        } else null,
-                                        iconRes = if (app.icon == null) R.drawable.rounded_apps_24 else null,
-                                        iconSize = 36.dp,
-                                        hasIconBackground = app.icon == null,
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
-
-                // CONTACTS
+                // Scoped permission prompts when user explicitly scopes into Contacts or Files without permission
                 if (activeScope?.kind == SearchProviderKind.CONTACTS && !hasContactsPerm) {
                     item(key = "scoped_contacts_perm_section") {
                         Column(
@@ -3525,300 +3237,6 @@ fun PixelSearchResultsScreen(
                         }
                     }
                 }
-                if ((isContactsEnabled || activeScope?.kind == SearchProviderKind.CONTACTS) && contactResults.isNotEmpty()) {
-                    item(key = "contacts_section") {
-                        val contactsToShow = if (activeScope?.kind == SearchProviderKind.CONTACTS) {
-                            contactResults
-                        } else {
-                            contactResults.take(maxResults)
-                        }
-                        Column(
-                            modifier = Modifier.fillMaxWidth().animateItem(),
-                            verticalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            SearchSectionHeader(stringResource(R.string.pixel_search_section_contacts))
-                            RoundedCardContainer {
-                                contactsToShow.withIndex().toList().inReachabilityOrder(reachabilityLayout).forEach { (origIndex, contact) ->
-                                    val isTopmost = origIndex == 0 && topTarget == TopSearchTarget.CONTACT
-                                    ListItem(
-                                        onClick = {
-                                            HapticUtil.performVirtualKeyHaptic(view)
-                                            openContact(contact)
-                                        },
-                                        onLongClick = {
-                                            HapticUtil.performVirtualKeyHaptic(view)
-                                            activeActionSheetTarget = ActionSheetTarget.ContactTarget(
-                                                contact = contact,
-                                                isPinned = CustomAliasRepository.isPinned(context, "contact:${contact.id}"),
-                                            )
-                                        },
-                                        modifier = Modifier.fillMaxWidth(),
-                                        leadingContent = {
-                                            if (!contact.photoUri.isNullOrBlank()) {
-                                                AsyncImage(
-                                                    model = contact.photoUri,
-                                                    contentDescription = contact.name,
-                                                    modifier = Modifier
-                                                        .size(40.dp)
-                                                        .clip(CircleShape),
-                                                    contentScale = ContentScale.Crop,
-                                                )
-                                            } else {
-                                                Box(
-                                                    modifier = Modifier
-                                                        .size(40.dp)
-                                                        .clip(CircleShape)
-                                                        .background(ColorUtil.getPastelColorFor(contact.name)),
-                                                    contentAlignment = Alignment.Center,
-                                                ) {
-                                                    Text(
-                                                        text = contact.name.take(1).uppercase(),
-                                                        style = MaterialTheme.typography.titleMedium,
-                                                        color = ColorUtil.getVibrantColorFor(contact.name),
-                                                    )
-                                                }
-                                            }
-                                        },
-                                        supportingContent = {
-                                            contact.phoneNumber?.let {
-                                                Text(
-                                                    text = it,
-                                                    style = MaterialTheme.typography.bodyMedium,
-                                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                )
-                                            }
-                                        },
-                                        trailingContent = {
-                                            contact.phoneNumber?.let { num ->
-                                                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                                                    IconButton(onClick = {
-                                                        HapticUtil.performVirtualKeyHaptic(view)
-                                                        SearchUsageTracker.record(
-                                                            context,
-                                                            SearchUsageTracker.suggestionKey("contact", contact.id),
-                                                        )
-                                                        val callIntent = Intent(Intent.ACTION_DIAL, Uri.parse("tel:${Uri.encode(num)}"))
-                                                        runCatching { context.startActivity(callIntent) }
-                                                        onFinish()
-                                                    }) {
-                                                        Icon(
-                                                            painter = painterResource(R.drawable.rounded_call_24),
-                                                            contentDescription = null,
-                                                            tint = MaterialTheme.colorScheme.primary,
-                                                            modifier = Modifier.size(22.dp),
-                                                        )
-                                                    }
-                                                    IconButton(onClick = {
-                                                        HapticUtil.performVirtualKeyHaptic(view)
-                                                        SearchUsageTracker.record(
-                                                            context,
-                                                            SearchUsageTracker.suggestionKey("contact", contact.id),
-                                                        )
-                                                        val smsIntent = Intent(Intent.ACTION_SENDTO, Uri.parse("smsto:${Uri.encode(num)}"))
-                                                        runCatching { context.startActivity(smsIntent) }
-                                                        onFinish()
-                                                    }) {
-                                                        Icon(
-                                                            painter = painterResource(R.drawable.rounded_chat_bubble_24),
-                                                            contentDescription = null,
-                                                            tint = MaterialTheme.colorScheme.primary,
-                                                            modifier = Modifier.size(22.dp),
-                                                        )
-                                                    }
-                                                }
-                                            }
-                                        },
-                                        colors = ListItemDefaults.colors(
-                                            containerColor = if (isTopmost) highlightColor else normalCardColor,
-                                        ),
-                                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 16.dp),
-                                    ) {
-                                        Text(
-                                            text = contact.name,
-                                            style = MaterialTheme.typography.bodyLarge,
-                                            color = MaterialTheme.colorScheme.onSurface,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis,
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-
-                if (notificationsSearchEnabled && notificationResults.isNotEmpty()) {
-                    item(key = "notifications_section") {
-                        Column(
-                            modifier = Modifier.fillMaxWidth().animateItem(),
-                            verticalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            SearchSectionHeader("Notifications")
-                            RoundedCardContainer {
-                                notificationResults.withIndex().toList().inReachabilityOrder(reachabilityLayout).forEach { (origIndex, notification) ->
-                                    val isTopmost = origIndex == 0 && topTarget == TopSearchTarget.NOTIFICATION
-                                    RaycastCommandRow(
-                                        title = notification.title,
-                                        subtitle = notification.text.ifBlank { notification.appLabel },
-                                        badge = notification.appLabel,
-                                        iconRes = R.drawable.rounded_notifications_24,
-                                        containerColor = if (isTopmost) highlightColor else normalCardColor,
-                                        onClick = {
-                                            HapticUtil.performVirtualKeyHaptic(view)
-                                            if (ActiveNotificationStore.open(context, notification)) {
-                                                onFinish()
-                                            }
-                                        },
-                                        onLongClick = {
-                                            HapticUtil.performVirtualKeyHaptic(view)
-                                            activeActionSheetTarget = ActionSheetTarget.NotificationTarget(notification)
-                                        },
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
-
-                if (isMediaEnabled && mediaResults.isNotEmpty()) {
-                    item(key = "media_section") {
-                        Column(
-                            modifier = Modifier.fillMaxWidth().animateItem(),
-                            verticalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            SearchSectionHeader(stringResource(R.string.pixel_search_section_media))
-                            val cappedMedia = mediaResults.take(maxResults)
-                            val mediaCarouselState = rememberCarouselState { cappedMedia.size }
-                            HorizontalMultiBrowseCarousel(
-                                state = mediaCarouselState,
-                                preferredItemWidth = 140.dp,
-                                itemSpacing = 8.dp,
-                                contentPadding = PaddingValues(horizontal = 0.dp),
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(160.dp),
-                            ) { index ->
-                                val media = cappedMedia[index]
-                                val isTopmost = index == 0 && topTarget == TopSearchTarget.MEDIA
-                                Box(
-                                    modifier = Modifier
-                                        .fillMaxSize()
-                                        .maskClip(RoundedCornerShape(20.dp))
-                                        .then(
-                                            if (isTopmost) {
-                                                Modifier.border(
-                                                    width = 2.5.dp,
-                                                    color = MaterialTheme.colorScheme.primary,
-                                                    shape = RoundedCornerShape(20.dp),
-                                                )
-                                            } else {
-                                                Modifier
-                                            },
-                                        )
-                                        .background(MaterialTheme.colorScheme.surfaceContainerHigh)
-                                        .clickable {
-                                            HapticUtil.performVirtualKeyHaptic(view)
-                                            launchFile(context, media)
-                                            onFinish()
-                                        },
-                                ) {
-                                    AsyncImage(
-                                        model = media.uri,
-                                        contentDescription = media.displayName,
-                                        contentScale = ContentScale.Crop,
-                                        modifier = Modifier.fillMaxSize(),
-                                    )
-
-                                    if (media.isVideo || media.isGif) {
-                                        Box(
-                                            modifier = Modifier
-                                                .align(Alignment.TopStart)
-                                                .padding(8.dp)
-                                                .background(
-                                                    Color.Black.copy(alpha = 0.6f),
-                                                    shape = RoundedCornerShape(8.dp),
-                                                )
-                                                .padding(horizontal = 6.dp, vertical = 2.dp),
-                                            contentAlignment = Alignment.Center,
-                                        ) {
-                                            Row(
-                                                verticalAlignment = Alignment.CenterVertically,
-                                                horizontalArrangement = Arrangement.spacedBy(4.dp),
-                                            ) {
-                                                if (media.isVideo) {
-                                                    Icon(
-                                                        painter = painterResource(R.drawable.rounded_play_arrow_24),
-                                                        contentDescription = null,
-                                                        tint = Color.White,
-                                                        modifier = Modifier.size(12.dp),
-                                                    )
-                                                } else {
-                                                    Text(
-                                                        text = "GIF",
-                                                        style = MaterialTheme.typography.labelSmall,
-                                                        fontWeight = FontWeight.Bold,
-                                                        color = Color.White,
-                                                    )
-                                                }
-                                            }
-                                        }
-                                    }
-
-                                    IconButton(
-                                        onClick = {
-                                            HapticUtil.performVirtualKeyHaptic(view)
-                                            selectedFileForAction = media
-                                        },
-                                        modifier = Modifier
-                                            .align(Alignment.TopEnd)
-                                            .padding(4.dp)
-                                            .size(32.dp),
-                                    ) {
-                                        Icon(
-                                            painter = painterResource(R.drawable.rounded_more_vert_24),
-                                            contentDescription = null,
-                                            tint = Color.White,
-                                            modifier = Modifier.size(18.dp),
-                                        )
-                                    }
-
-                                    Box(
-                                        modifier = Modifier
-                                            .align(Alignment.BottomCenter)
-                                            .fillMaxWidth()
-                                            .background(
-                                                Brush.verticalGradient(
-                                                    colors = listOf(
-                                                        Color.Transparent,
-                                                        Color.Black.copy(alpha = 0.75f),
-                                                    ),
-                                                ),
-                                            )
-                                            .padding(horizontal = 8.dp, vertical = 6.dp),
-                                    ) {
-                                        Column {
-                                            Text(
-                                                text = media.displayName,
-                                                style = MaterialTheme.typography.labelMedium,
-                                                fontWeight = FontWeight.SemiBold,
-                                                color = Color.White,
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis,
-                                            )
-                                            Text(
-                                                text = FileSearchUtil.formatFileSize(media.sizeBytes),
-                                                style = MaterialTheme.typography.labelSmall,
-                                                color = Color.White.copy(alpha = 0.75f),
-                                            )
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-
-                // FILES
                 if (activeScope?.kind == SearchProviderKind.FILES && !hasStoragePerm) {
                     item(key = "scoped_files_perm_section") {
                         Column(
@@ -3851,293 +3269,781 @@ fun PixelSearchResultsScreen(
                         }
                     }
                 }
-                if ((isFilesEnabled || activeScope?.kind == SearchProviderKind.FILES) && fileResults.isNotEmpty()) {
-                    item(key = "files_section") {
-                        val filesToShow = if (activeScope?.kind == SearchProviderKind.FILES) {
-                            fileResults
-                        } else {
-                            fileResults.take(maxResults)
-                        }
-                        Column(
-                            modifier = Modifier.fillMaxWidth().animateItem(),
-                            verticalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            SearchSectionHeader(stringResource(R.string.pixel_search_section_files))
-                            RoundedCardContainer {
-                                filesToShow.withIndex().toList().inReachabilityOrder(reachabilityLayout).forEach { (origIndex, file) ->
-                                    val isTopmost = origIndex == 0 && topTarget == TopSearchTarget.FILE
-                                    ListItem(
-                                        onClick = {
-                                            HapticUtil.performVirtualKeyHaptic(view)
-                                            launchFile(context, file)
-                                            onFinish()
-                                        },
-                                        modifier = Modifier.fillMaxWidth(),
-                                        leadingContent = {
-                                            Box(
+
+                // DYNAMIC PRIORITY ORDERING: the section owning topTarget is ALWAYS emitted at index 0 (ON TOP!)
+                val orderedSections = SearchSectionOrderResolver.orderedSections(topTarget)
+
+                if (isFlatSearchActive) {
+                    // FLAT RESULTS MODE: No section headers, unified rows with compact source chips,
+                    // and the highlighted topTarget item pinned at index 0!
+                    for (section in orderedSections) {
+                        when (section) {
+                            SearchSectionKind.CALCULATOR -> {
+                                if (calcResult != null) {
+                                    item(key = "flat_calc") {
+                                        val isTopmost = topTarget == TopSearchTarget.CALCULATOR
+                                        Surface(
+                                            shape = RoundedCornerShape(18.dp),
+                                            color = if (isTopmost) highlightColor else normalCardColor,
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .animateItem()
+                                                .clip(RoundedCornerShape(18.dp))
+                                                .clickable {
+                                                    HapticUtil.performVirtualKeyHaptic(view)
+                                                    copyPlainText("Calculator Result", calcResult.copyValue, "Copied ${calcResult.formattedResult}")
+                                                    onFinish()
+                                                },
+                                        ) {
+                                            Row(
                                                 modifier = Modifier
-                                                    .size(40.dp)
-                                                    .clip(CircleShape)
-                                                    .background(ColorUtil.getPastelColorFor(file.displayName)),
-                                                contentAlignment = Alignment.Center,
+                                                    .fillMaxWidth()
+                                                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(12.dp),
                                             ) {
-                                                Icon(
-                                                    painter = painterResource(file.iconRes),
-                                                    contentDescription = null,
-                                                    tint = ColorUtil.getVibrantColorFor(file.displayName),
-                                                    modifier = Modifier.size(22.dp),
-                                                )
-                                            }
-                                        },
-                                        supportingContent = {
-                                            val snippet = fileDocumentSnippets[file.id]
-                                            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                                if (!snippet.isNullOrBlank()) {
+                                                Surface(
+                                                    shape = RoundedCornerShape(12.dp),
+                                                    color = MaterialTheme.colorScheme.primary.copy(alpha = 0.14f),
+                                                    modifier = Modifier.size(38.dp),
+                                                ) {
+                                                    Box(contentAlignment = Alignment.Center) {
+                                                        Icon(
+                                                            painter = painterResource(R.drawable.rounded_calculate_24),
+                                                            contentDescription = null,
+                                                            tint = MaterialTheme.colorScheme.primary,
+                                                            modifier = Modifier.size(20.dp),
+                                                        )
+                                                    }
+                                                }
+                                                Column(modifier = Modifier.weight(1f)) {
                                                     Text(
-                                                        text = snippet,
-                                                        style = MaterialTheme.typography.bodySmall,
-                                                        color = MaterialTheme.colorScheme.primary,
+                                                        text = calcResult.formattedResult,
+                                                        style = MaterialTheme.typography.titleMedium,
+                                                        fontWeight = FontWeight.Bold,
+                                                        color = MaterialTheme.colorScheme.onSurface,
                                                         maxLines = 2,
                                                         overflow = TextOverflow.Ellipsis,
                                                     )
+                                                    Text(
+                                                        text = "${calcResult.expression} • ${calcResult.subtitle}",
+                                                        style = MaterialTheme.typography.bodySmall,
+                                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                        maxLines = 1,
+                                                        overflow = TextOverflow.Ellipsis,
+                                                    )
                                                 }
-                                                Text(
-                                                    text = FileSearchUtil.formatFileSize(file.sizeBytes),
-                                                    style = MaterialTheme.typography.bodyMedium,
-                                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                FlatResultSourceChip(
+                                                    label = "Calc",
+                                                    isTopmost = isTopmost,
                                                 )
                                             }
+                                        }
+                                    }
+                                }
+                            }
+
+                            SearchSectionKind.CUSTOM_ALIASES -> {
+                                itemsIndexed(
+                                    items = matchingCustomAliases,
+                                    key = { idx, aliasItem -> "flat_alias_${aliasItem.alias}_$idx" },
+                                ) { idx, aliasItem ->
+                                    val isTopmost = idx == 0 && topTarget == TopSearchTarget.CUSTOM_ALIAS
+                                    FlatSearchResultRow(
+                                        title = aliasItem.targetTitle,
+                                        subtitle = "Alias: ${aliasItem.alias}",
+                                        sourceChip = "Alias",
+                                        iconRes = R.drawable.rounded_label_24,
+                                        containerColor = if (isTopmost) highlightColor else normalCardColor,
+                                        isTopmost = isTopmost,
+                                        onClick = {
+                                            HapticUtil.performVirtualKeyHaptic(view)
+                                            executeCustomAlias(aliasItem)
                                         },
-                                        trailingContent = {
-                                            IconButton(onClick = {
-                                                HapticUtil.performVirtualKeyHaptic(view)
-                                                selectedFileForAction = file
-                                            }) {
-                                                Icon(
-                                                    painter = painterResource(R.drawable.rounded_more_vert_24),
-                                                    contentDescription = null,
-                                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                    modifier = Modifier.size(20.dp),
-                                                )
-                                            }
+                                        modifier = Modifier.animateItem(),
+                                    )
+                                }
+                            }
+
+                            SearchSectionKind.COMMANDS -> {
+                                itemsIndexed(
+                                    items = internalCommands,
+                                    key = { idx, cmd -> "flat_cmd_${cmd.id}_$idx" },
+                                ) { idx, cmd ->
+                                    val isTopmost = idx == 0 && topTarget == TopSearchTarget.INTERNAL_COMMAND
+                                    FlatSearchResultRow(
+                                        title = cmd.title,
+                                        subtitle = cmd.description,
+                                        sourceChip = "Command",
+                                        iconRes = cmd.iconRes,
+                                        containerColor = if (isTopmost) highlightColor else normalCardColor,
+                                        isTopmost = isTopmost,
+                                        onClick = {
+                                            HapticUtil.performVirtualKeyHaptic(view)
+                                            SearchUsageTracker.record(context, SearchUsageTracker.suggestionKey("command", cmd.id))
+                                            cmd.onExecute(context)
+                                            if (cmd.closesSearchUi) onFinish()
                                         },
-                                        colors = ListItemDefaults.colors(
+                                        modifier = Modifier.animateItem(),
+                                    )
+                                }
+                            }
+
+                            SearchSectionKind.ROUTINES -> {
+                                itemsIndexed(
+                                    items = matchingRoutines,
+                                    key = { idx, routine -> "flat_routine_${routine.id}_$idx" },
+                                ) { idx, routine ->
+                                    val isTopmost = idx == 0 && topTarget == TopSearchTarget.ROUTINE
+                                    InlineRoutineRunnerCard(
+                                        routine = routine,
+                                        alias = CustomAliasRepository.getAliasForTarget(context, "routine:${routine.id}") ?: "Routine",
+                                        containerColor = if (isTopmost) highlightColor else normalCardColor,
+                                        onEdit = {
+                                            editingRoutine = routine
+                                            showRoutineBuilder = true
+                                        },
+                                        onCompleted = { ok, msg ->
+                                            assistantFeedback = AssistantFeedback(ok, msg)
+                                        },
+                                        modifier = Modifier.animateItem(),
+                                    )
+                                }
+                            }
+
+                            SearchSectionKind.TOOLS -> {
+                                itemsIndexed(
+                                    items = matchingToolActions,
+                                    key = { idx, action -> "flat_tool_${action.id}_$idx" },
+                                ) { idx, action ->
+                                    val isTopmost = idx == 0 && topTarget == TopSearchTarget.TOOL_ACTION
+                                    FlatSearchResultRow(
+                                        title = action.title,
+                                        subtitle = action.subtitle,
+                                        sourceChip = action.badge.ifBlank { "Action" },
+                                        iconRes = action.iconRes,
+                                        containerColor = if (isTopmost) highlightColor else normalCardColor,
+                                        isTopmost = isTopmost,
+                                        onClick = { executeBuiltInAction(action) },
+                                        modifier = Modifier.animateItem(),
+                                    )
+                                }
+                            }
+
+                            SearchSectionKind.SNIPPETS -> {
+                                itemsIndexed(
+                                    items = matchingSnippets,
+                                    key = { idx, snippet -> "flat_snippet_${snippet.id}_$idx" },
+                                ) { idx, snippet ->
+                                    val isTopmost = idx == 0 && topTarget == TopSearchTarget.SNIPPET
+                                    val preview = remember(snippet.id, snippet.content) {
+                                        SnippetsRepository.expandContent(snippet.content).replace("\n", " ")
+                                    }
+                                    FlatSearchResultRow(
+                                        title = snippet.name,
+                                        subtitle = preview,
+                                        sourceChip = "Snippet",
+                                        iconRes = R.drawable.rounded_edit_note_24,
+                                        containerColor = if (isTopmost) highlightColor else normalCardColor,
+                                        isTopmost = isTopmost,
+                                        onClick = {
+                                            HapticUtil.performVirtualKeyHaptic(view)
+                                            SearchUsageTracker.record(context, SearchUsageTracker.suggestionKey("snippet", snippet.id))
+                                            val expanded = SnippetsRepository.expandAndCopy(context, snippet)
+                                            Toast.makeText(context, "Copied snippet: ${expanded.take(40)}", Toast.LENGTH_SHORT).show()
+                                            onFinish()
+                                        },
+                                        modifier = Modifier.animateItem(),
+                                    )
+                                }
+                            }
+
+                            SearchSectionKind.QUICKLINKS -> {
+                                itemsIndexed(
+                                    items = matchingQuicklinks,
+                                    key = { idx, link -> "flat_quicklink_${link.id}_$idx" },
+                                ) { idx, link ->
+                                    val isTopmost = idx == 0 && topTarget == TopSearchTarget.QUICKLINK
+                                    val arg = remember(trimmedQuery, link.keyword) {
+                                        val parts = trimmedQuery.split(Regex("\\s+"), limit = 2)
+                                        if (link.keyword.isNotBlank() && parts[0].equals(link.keyword, ignoreCase = true) && parts.size > 1) {
+                                            parts[1]
+                                        } else {
+                                            ""
+                                        }
+                                    }
+                                    FlatSearchResultRow(
+                                        title = if (arg.isNotBlank()) "${link.name}: $arg" else link.name,
+                                        subtitle = link.urlTemplate,
+                                        sourceChip = "Quicklink",
+                                        iconRes = R.drawable.rounded_link_24,
+                                        containerColor = if (isTopmost) highlightColor else normalCardColor,
+                                        isTopmost = isTopmost,
+                                        onClick = {
+                                            HapticUtil.performVirtualKeyHaptic(view)
+                                            SearchUsageTracker.record(context, SearchUsageTracker.suggestionKey("quicklink", link.id))
+                                            QuicklinksRepository.launch(context, link, arg)
+                                            onFinish()
+                                        },
+                                        modifier = Modifier.animateItem(),
+                                    )
+                                }
+                            }
+
+                            SearchSectionKind.ROUTES -> {
+                                itemsIndexed(
+                                    items = entityRoutes,
+                                    key = { idx, route -> "flat_route_${route.label}_$idx" },
+                                ) { idx, route ->
+                                    val isTopmost = idx == 0 && topTarget == TopSearchTarget.ENTITY_ROUTE
+                                    FlatSearchResultRow(
+                                        title = route.label,
+                                        subtitle = "${route.address} • ${route.sourceLabel}",
+                                        sourceChip = "Route",
+                                        iconRes = R.drawable.rounded_location_on_24,
+                                        containerColor = if (isTopmost) highlightColor else normalCardColor,
+                                        isTopmost = isTopmost,
+                                        onClick = {
+                                            HapticUtil.performVirtualKeyHaptic(view)
+                                            runCatching { context.startActivity(route.navigationIntent) }
+                                                .onFailure { runCatching { context.startActivity(route.mapIntent) } }
+                                            onFinish()
+                                        },
+                                        modifier = Modifier.animateItem(),
+                                    )
+                                }
+                            }
+
+                            SearchSectionKind.APPS -> {
+                                if (isAppsEnabled) {
+                                    itemsIndexed(
+                                        items = appResults.take(maxResults),
+                                        key = { idx, app -> "flat_app_${app.packageName}_$idx" },
+                                    ) { idx, app ->
+                                        val isTopmost = idx == 0 && topTarget == TopSearchTarget.APP
+                                        FlatSearchResultRow(
+                                            title = app.appName,
+                                            subtitle = "",
+                                            sourceChip = "App",
+                                            iconRes = R.drawable.rounded_apps_24,
+                                            iconBitmap = app.icon,
                                             containerColor = if (isTopmost) highlightColor else normalCardColor,
-                                        ),
-                                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
-                                    ) {
-                                        Text(
-                                            text = file.displayName,
-                                            style = MaterialTheme.typography.bodyLarge,
-                                            color = MaterialTheme.colorScheme.onSurface,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis,
+                                            isTopmost = isTopmost,
+                                            onClick = {
+                                                HapticUtil.performVirtualKeyHaptic(view)
+                                                launchApp(context, app.packageName)
+                                                onFinish()
+                                            },
+                                            onLongClick = {
+                                                HapticUtil.performVirtualKeyHaptic(view)
+                                                openAppActionSheet(app)
+                                            },
+                                            trailingAction = {
+                                                IconButton(
+                                                    onClick = {
+                                                        HapticUtil.performVirtualKeyHaptic(view)
+                                                        openAppActionSheet(app)
+                                                    },
+                                                    modifier = Modifier.size(32.dp),
+                                                ) {
+                                                    Icon(
+                                                        painter = painterResource(R.drawable.rounded_more_vert_24),
+                                                        contentDescription = "App actions",
+                                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                        modifier = Modifier.size(18.dp),
+                                                    )
+                                                }
+                                            },
+                                            modifier = Modifier.animateItem(),
                                         )
                                     }
                                 }
                             }
-                        }
-                    }
-                }
 
-                // SETTINGS (System Settings)
-                if (isSettingsEnabled && systemSettingResults.isNotEmpty()) {
-                    val orderedSystemSettings = systemSettingResults.take(maxResults).withIndex().toList().inReachabilityOrder(reachabilityLayout)
-                    if (!reachabilityLayout) {
-                        item(key = "system_settings_header") {
-                            SearchSectionHeader(stringResource(R.string.pixel_search_section_system_settings))
-                        }
-                    }
-                    itemsIndexed(
-                        items = orderedSystemSettings,
-                        key = { _, (origIndex, setting) -> "sys_setting_${setting.id}_$origIndex" },
-                    ) { _, (origIndex, setting) ->
-                        val isTopmost = origIndex == 0 && topTarget == TopSearchTarget.SYSTEM_SETTING
-                        val cardColor = if (isTopmost) highlightColor else normalCardColor
-                        val control = setting.control
-                        Box(modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp))) {
-                            if (control != null) {
-                                InteractiveSearchSettingCard(
-                                    id = setting.id,
-                                    title = setting.title,
-                                    subtitle = setting.subtitle,
-                                    iconRes = setting.iconRes,
-                                    control = control,
-                                    containerColor = cardColor,
-                                    refreshNonce = settingsRefreshNonce,
-                                    onSettingChanged = {
-                                        SearchUsageTracker.record(
-                                            context,
-                                            SearchUsageTracker.suggestionKey("syssetting", setting.id),
+                            SearchSectionKind.PREFIX_SCOPE -> {
+                                val suggestion = prefixSuggestion
+                                if (suggestion != null) {
+                                    item(key = "flat_prefix_scope") {
+                                        val isTopmost = topTarget == TopSearchTarget.PREFIX_SCOPE
+                                        FlatSearchResultRow(
+                                            title = "Search in ${suggestion.provider.title}",
+                                            subtitle = if (isTopmost) {
+                                                "${suggestion.provider.subtitle} • Tab or Enter to lock"
+                                            } else {
+                                                "${suggestion.provider.subtitle} • Tab to lock"
+                                            },
+                                            sourceChip = "Scope",
+                                            iconRes = suggestion.provider.iconRes,
+                                            iconBitmap = suggestion.provider.appIcon,
+                                            containerColor = if (isTopmost) highlightColor else normalCardColor,
+                                            isTopmost = isTopmost,
+                                            onClick = { enterScope(suggestion.provider) },
+                                            modifier = Modifier.animateItem(),
                                         )
-                                        settingsRefreshNonce++
-                                    },
-                                    onOpenFallback = { intent ->
-                                        keyboardController?.hide()
-                                        runCatching { context.startActivity(intent) }
-                                        onFinish()
-                                    },
-                                )
-                            } else {
-                                FeatureCard(
-                                    title = setting.title,
-                                    isEnabled = true,
-                                    onToggle = {},
-                                    onClick = {
-                                        HapticUtil.performVirtualKeyHaptic(view)
-                                        SearchUsageTracker.record(
-                                            context,
-                                            SearchUsageTracker.suggestionKey("syssetting", setting.id),
-                                        )
-                                        runCatching { context.startActivity(setting.intent) }
-                                        onFinish()
-                                    },
-                                    containerColor = cardColor,
-                                    iconRes = setting.iconRes,
-                                    showToggle = false,
-                                    hasMoreSettings = false,
-                                    description = setting.subtitle,
-                                )
-                            }
-                        }
-                    }
-                    if (reachabilityLayout) {
-                        item(key = "system_settings_header") {
-                            SearchSectionHeader(stringResource(R.string.pixel_search_section_system_settings))
-                        }
-                    }
-                }
-
-                // KOMOREBI INTERNAL SETTINGS
-                if (isSettingsEnabled && settingResults.isNotEmpty()) {
-                    val orderedInternalSettings = settingResults.take(maxResults).withIndex().toList().inReachabilityOrder(reachabilityLayout)
-                    if (!reachabilityLayout) {
-                        item(key = "komorebi_settings_header") {
-                            SearchSectionHeader(stringResource(R.string.app_name))
-                        }
-                    }
-                    itemsIndexed(
-                        items = orderedInternalSettings,
-                        key = { _, (origIndex, item) ->
-                            val s = item.searchableItem
-                            "ess_setting_${s.featureKey}_${s.targetSettingHighlightKey ?: s.title}_$origIndex"
-                        },
-                    ) { _, (origIndex, item) ->
-                        val isTopmost = origIndex == 0 && topTarget == TopSearchTarget.KOMOREBI_SETTING
-                        val cardColor = if (isTopmost) highlightColor else normalCardColor
-                        val setting = item.searchableItem
-                        val control = setting.control
-                        Box(modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp))) {
-                            if (control != null) {
-                                InteractiveSearchSettingCard(
-                                    id = "${setting.featureKey}:${setting.targetSettingHighlightKey ?: setting.title}",
-                                    title = setting.title,
-                                    subtitle = setting.description,
-                                    iconRes = setting.icon ?: R.drawable.rounded_settings_24,
-                                    control = control,
-                                    containerColor = cardColor,
-                                    refreshNonce = settingsRefreshNonce,
-                                    onSettingChanged = {
-                                        SearchUsageTracker.record(
-                                            context,
-                                            SearchUsageTracker.settingKey(setting.featureKey, setting.title),
-                                        )
-                                        settingsRefreshNonce++
-                                    },
-                                    onOpenFallback = { intent ->
-                                        keyboardController?.hide()
-                                        runCatching { context.startActivity(intent) }
-                                        onFinish()
-                                    },
-                                )
-                            } else {
-                                FeatureCard(
-                                    title = setting.title,
-                                    isEnabled = true,
-                                    onToggle = {},
-                                    onClick = {
-                                        HapticUtil.performVirtualKeyHaptic(view)
-                                        openKomorebiSetting(setting)
-                                    },
-                                    containerColor = cardColor,
-                                    iconRes = setting.icon ?: R.drawable.rounded_settings_24,
-                                    showToggle = false,
-                                    hasMoreSettings = true,
-                                    description = setting.description,
-                                    isBeta = setting.isBeta,
-                                    isLegacy = setting.isLegacy,
-                                    isUnsupported = setting.isUnsupported,
-                                    descriptionOverride =
-                                        if (setting.parentFeature != null) {
-                                            "${setting.parentFeature} > ${setting.description}"
-                                        } else {
-                                            setting.description
-                                        },
-                                )
-                            }
-                        }
-                    }
-                    if (reachabilityLayout) {
-                        item(key = "komorebi_settings_header") {
-                            SearchSectionHeader(stringResource(R.string.app_name))
-                        }
-                    }
-                }
-
-                // SHORTCUTS
-                if ((activeScope == null || activeScope?.kind == SearchProviderKind.APP_INTENT) &&
-                    isShortcutsEnabled &&
-                    shortcutResults.isNotEmpty()
-                ) {
-                    item(key = "shortcuts_section") {
-                        Column(
-                            modifier = Modifier.fillMaxWidth().animateItem(),
-                            verticalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            SearchSectionHeader(stringResource(R.string.pixel_search_section_shortcuts))
-                            RoundedCardContainer {
-                                shortcutResults.take(maxResults).withIndex().toList().inReachabilityOrder(reachabilityLayout).forEach { (origIndex, shortcut) ->
-                                    val isTopmost = origIndex == 0 && topTarget == TopSearchTarget.SHORTCUT
-                                    FeatureCard(
-                                        title = shortcut.shortLabel,
-                                        isEnabled = true,
-                                        onToggle = {},
-                                        onClick = {
-                                            HapticUtil.performVirtualKeyHaptic(view)
-                                            SearchUsageTracker.record(context, SearchUsageTracker.suggestionKey("shortcut", shortcut.id))
-                                            SearchProviderDiscovery.launchShortcut(context, shortcut)
-                                            onFinish()
-                                        },
-                                        containerColor = if (isTopmost) highlightColor else normalCardColor,
-                                        iconRes = shortcut.fallbackIconRes,
-                                        iconPainter = shortcut.icon?.let { remember(it) { BitmapPainter(it) } },
-                                        hasIconBackground = shortcut.icon == null,
-                                        showToggle = false,
-                                        hasMoreSettings = false,
-                                        description = if (shortcut.fromShizuku) "${shortcut.appName} • Shizuku" else shortcut.appName,
-                                    )
+                                    }
                                 }
                             }
-                        }
-                    }
-                }
 
-                // APP FUNCTIONS (Android 16+)
-                if (activeScope == null && appFunctions.isNotEmpty()) {
-                    item(key = "app_functions_section") {
-                        Column(
-                            modifier = Modifier.fillMaxWidth().animateItem(),
-                            verticalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            SearchSectionHeader("App Functions")
-                            RoundedCardContainer {
-                                appFunctions.take(maxResults).withIndex().toList().inReachabilityOrder(reachabilityLayout).forEach { (origIndex, fn) ->
-                                    val isTopmost = origIndex == 0 && topTarget == TopSearchTarget.APP_FUNCTION
-                                    FeatureCard(
+                            SearchSectionKind.CONTACTS -> {
+                                if (isContactsEnabled) {
+                                    itemsIndexed(
+                                        items = contactResults.take(maxResults),
+                                        key = { idx, contact -> "flat_contact_${contact.id}_$idx" },
+                                    ) { idx, contact ->
+                                        val isTopmost = idx == 0 && topTarget == TopSearchTarget.CONTACT
+                                        FlatSearchResultRow(
+                                            title = contact.name,
+                                            subtitle = contact.phoneNumber.orEmpty(),
+                                            sourceChip = "Contact",
+                                            iconRes = R.drawable.rounded_call_24,
+                                            photoUri = contact.photoUri,
+                                            initialsFallback = contact.name.take(1).uppercase(),
+                                            containerColor = if (isTopmost) highlightColor else normalCardColor,
+                                            isTopmost = isTopmost,
+                                            onClick = {
+                                                HapticUtil.performVirtualKeyHaptic(view)
+                                                openContact(contact)
+                                            },
+                                            onLongClick = {
+                                                HapticUtil.performVirtualKeyHaptic(view)
+                                                activeActionSheetTarget = ActionSheetTarget.ContactTarget(
+                                                    contact = contact,
+                                                    isPinned = CustomAliasRepository.isPinned(context, "contact:${contact.id}"),
+                                                )
+                                            },
+                                            trailingAction = contact.phoneNumber?.let { num ->
+                                                {
+                                                    Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                                                        IconButton(
+                                                            onClick = {
+                                                                HapticUtil.performVirtualKeyHaptic(view)
+                                                                SearchUsageTracker.record(context, SearchUsageTracker.suggestionKey("contact", contact.id))
+                                                                runCatching { context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:${Uri.encode(num)}"))) }
+                                                                onFinish()
+                                                            },
+                                                            modifier = Modifier.size(32.dp),
+                                                        ) {
+                                                            Icon(
+                                                                painter = painterResource(R.drawable.rounded_call_24),
+                                                                contentDescription = "Call",
+                                                                tint = MaterialTheme.colorScheme.primary,
+                                                                modifier = Modifier.size(18.dp),
+                                                            )
+                                                        }
+                                                        IconButton(
+                                                            onClick = {
+                                                                HapticUtil.performVirtualKeyHaptic(view)
+                                                                SearchUsageTracker.record(context, SearchUsageTracker.suggestionKey("contact", contact.id))
+                                                                runCatching { context.startActivity(Intent(Intent.ACTION_SENDTO, Uri.parse("smsto:${Uri.encode(num)}"))) }
+                                                                onFinish()
+                                                            },
+                                                            modifier = Modifier.size(32.dp),
+                                                        ) {
+                                                            Icon(
+                                                                painter = painterResource(R.drawable.rounded_chat_bubble_24),
+                                                                contentDescription = "Message",
+                                                                tint = MaterialTheme.colorScheme.primary,
+                                                                modifier = Modifier.size(18.dp),
+                                                            )
+                                                        }
+                                                    }
+                                                }
+                                            },
+                                            modifier = Modifier.animateItem(),
+                                        )
+                                    }
+                                }
+                            }
+
+                            SearchSectionKind.NOTIFICATIONS -> {
+                                if (notificationsSearchEnabled) {
+                                    itemsIndexed(
+                                        items = notificationResults,
+                                        key = { idx, n -> "flat_notif_${n.key}_$idx" },
+                                    ) { idx, notification ->
+                                        val isTopmost = idx == 0 && topTarget == TopSearchTarget.NOTIFICATION
+                                        FlatSearchResultRow(
+                                            title = notification.title,
+                                            subtitle = notification.text.ifBlank { notification.appLabel },
+                                            sourceChip = "Notification",
+                                            iconRes = R.drawable.rounded_notifications_24,
+                                            containerColor = if (isTopmost) highlightColor else normalCardColor,
+                                            isTopmost = isTopmost,
+                                            onClick = {
+                                                HapticUtil.performVirtualKeyHaptic(view)
+                                                if (ActiveNotificationStore.open(context, notification)) {
+                                                    onFinish()
+                                                }
+                                            },
+                                            onLongClick = {
+                                                HapticUtil.performVirtualKeyHaptic(view)
+                                                activeActionSheetTarget = ActionSheetTarget.NotificationTarget(notification)
+                                            },
+                                            modifier = Modifier.animateItem(),
+                                        )
+                                    }
+                                }
+                            }
+
+                            SearchSectionKind.MEDIA -> {
+                                if (isMediaEnabled) {
+                                    itemsIndexed(
+                                        items = mediaResults.take(maxResults),
+                                        key = { idx, media -> "flat_media_${media.id}_$idx" },
+                                    ) { idx, media ->
+                                        val isTopmost = idx == 0 && topTarget == TopSearchTarget.MEDIA
+                                        FlatSearchResultRow(
+                                            title = media.displayName,
+                                            subtitle = FileSearchUtil.formatFileSize(media.sizeBytes),
+                                            sourceChip = "Media",
+                                            iconRes = media.iconRes,
+                                            mediaThumbnailUri = media.uri,
+                                            containerColor = if (isTopmost) highlightColor else normalCardColor,
+                                            isTopmost = isTopmost,
+                                            onClick = {
+                                                HapticUtil.performVirtualKeyHaptic(view)
+                                                launchFile(context, media)
+                                                onFinish()
+                                            },
+                                            onLongClick = {
+                                                HapticUtil.performVirtualKeyHaptic(view)
+                                                selectedFileForAction = media
+                                            },
+                                            trailingAction = {
+                                                IconButton(
+                                                    onClick = {
+                                                        HapticUtil.performVirtualKeyHaptic(view)
+                                                        selectedFileForAction = media
+                                                    },
+                                                    modifier = Modifier.size(32.dp),
+                                                ) {
+                                                    Icon(
+                                                        painter = painterResource(R.drawable.rounded_more_vert_24),
+                                                        contentDescription = "Media actions",
+                                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                        modifier = Modifier.size(18.dp),
+                                                    )
+                                                }
+                                            },
+                                            modifier = Modifier.animateItem(),
+                                        )
+                                    }
+                                }
+                            }
+
+                            SearchSectionKind.FILES -> {
+                                if (isFilesEnabled) {
+                                    itemsIndexed(
+                                        items = fileResults.take(maxResults),
+                                        key = { idx, file -> "flat_file_${file.id}_$idx" },
+                                    ) { idx, file ->
+                                        val isTopmost = idx == 0 && topTarget == TopSearchTarget.FILE
+                                        val snippet = fileDocumentSnippets[file.id]
+                                        val subtitle = if (!snippet.isNullOrBlank()) {
+                                            "$snippet • ${FileSearchUtil.formatFileSize(file.sizeBytes)}"
+                                        } else {
+                                            FileSearchUtil.formatFileSize(file.sizeBytes)
+                                        }
+                                        FlatSearchResultRow(
+                                            title = file.displayName,
+                                            subtitle = subtitle,
+                                            sourceChip = if (!snippet.isNullOrBlank()) "Doc" else "File",
+                                            iconRes = file.iconRes,
+                                            containerColor = if (isTopmost) highlightColor else normalCardColor,
+                                            isTopmost = isTopmost,
+                                            onClick = {
+                                                HapticUtil.performVirtualKeyHaptic(view)
+                                                launchFile(context, file)
+                                                onFinish()
+                                            },
+                                            onLongClick = {
+                                                HapticUtil.performVirtualKeyHaptic(view)
+                                                selectedFileForAction = file
+                                            },
+                                            trailingAction = {
+                                                IconButton(
+                                                    onClick = {
+                                                        HapticUtil.performVirtualKeyHaptic(view)
+                                                        selectedFileForAction = file
+                                                    },
+                                                    modifier = Modifier.size(32.dp),
+                                                ) {
+                                                    Icon(
+                                                        painter = painterResource(R.drawable.rounded_more_vert_24),
+                                                        contentDescription = "File actions",
+                                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                        modifier = Modifier.size(18.dp),
+                                                    )
+                                                }
+                                            },
+                                            modifier = Modifier.animateItem(),
+                                        )
+                                    }
+                                }
+                            }
+
+                            SearchSectionKind.LOCAL_TASKS -> {
+                                itemsIndexed(
+                                    items = universalLocalResults.taskHits,
+                                    key = { idx, task -> "flat_task_${task.id}_$idx" },
+                                ) { idx, task ->
+                                    val isTopmost = idx == 0 && topTarget == TopSearchTarget.LOCAL_TASK
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .animateItem()
+                                            .clip(RoundedCornerShape(18.dp)),
+                                    ) {
+                                        FlatLocalTaskRow(
+                                            task = task,
+                                            containerColor = if (isTopmost) highlightColor else normalCardColor,
+                                            isTopmost = isTopmost,
+                                            onToggle = { toggleLocalTask(task) },
+                                            onDelete = {
+                                                TasksRepository.delete(context, task.id)
+                                                universalLocalResults = universalLocalResults.copy(
+                                                    taskHits = universalLocalResults.taskHits.filterNot { it.id == task.id },
+                                                )
+                                            },
+                                        )
+                                    }
+                                }
+                            }
+
+                            SearchSectionKind.LOCAL_MEMORIES -> {
+                                itemsIndexed(
+                                    items = universalLocalResults.memoryHits,
+                                    key = { idx, mem -> "flat_mem_${mem.key}_$idx" },
+                                ) { idx, mem ->
+                                    val isTopmost = idx == 0 && topTarget == TopSearchTarget.LOCAL_MEMORY
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .animateItem()
+                                            .clip(RoundedCornerShape(18.dp)),
+                                    ) {
+                                        FlatLocalMemoryRow(
+                                            memory = mem,
+                                            containerColor = if (isTopmost) highlightColor else normalCardColor,
+                                            isTopmost = isTopmost,
+                                            onCopy = {
+                                                copyPlainText(mem.key, mem.value, "Copied ${mem.key}")
+                                                assistantFeedback = AssistantFeedback(true, "Copied \"${mem.key}\"")
+                                            },
+                                            onForget = {
+                                                AssistantMemoryRepository.forget(context, mem.key)
+                                                universalLocalResults = universalLocalResults.copy(
+                                                    memoryHits = universalLocalResults.memoryHits.filterNot { it.key == mem.key },
+                                                )
+                                                assistantFeedback = AssistantFeedback(true, "Forgot \"${mem.key}\"")
+                                            },
+                                        )
+                                    }
+                                }
+                            }
+
+                            SearchSectionKind.LOCAL_CLIPBOARD -> {
+                                itemsIndexed(
+                                    items = universalLocalResults.clipboardHits,
+                                    key = { idx, entry -> "flat_clip_${entry.id}_$idx" },
+                                ) { idx, entry ->
+                                    val isTopmost = idx == 0 && topTarget == TopSearchTarget.LOCAL_CLIPBOARD
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .animateItem()
+                                            .clip(RoundedCornerShape(18.dp)),
+                                    ) {
+                                        FlatLocalClipboardRow(
+                                            entry = entry,
+                                            containerColor = if (isTopmost) highlightColor else normalCardColor,
+                                            isTopmost = isTopmost,
+                                            onCopy = {
+                                                ClipboardHistoryManager.copyEntry(context, entry)
+                                                Toast.makeText(context, "Copied from clipboard history", Toast.LENGTH_SHORT).show()
+                                                onFinish()
+                                            },
+                                            onTogglePin = {
+                                                ClipboardHistoryManager.togglePin(context, entry.id)
+                                                universalLocalResults = universalLocalResults.copy(
+                                                    clipboardHits = universalLocalResults.clipboardHits.map {
+                                                        if (it.id == entry.id) it.copy(pinned = !it.pinned) else it
+                                                    },
+                                                )
+                                            },
+                                        )
+                                    }
+                                }
+                            }
+
+                            SearchSectionKind.SYSTEM_SETTINGS -> {
+                                if (isSettingsEnabled) {
+                                    itemsIndexed(
+                                        items = systemSettingResults.take(maxResults),
+                                        key = { idx, setting -> "flat_sysset_${setting.id}_$idx" },
+                                    ) { idx, setting ->
+                                        val isTopmost = idx == 0 && topTarget == TopSearchTarget.SYSTEM_SETTING
+                                        val cardColor = if (isTopmost) highlightColor else normalCardColor
+                                        val control = setting.control
+                                        if (control != null) {
+                                            Box(
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .animateItem()
+                                                    .clip(RoundedCornerShape(18.dp)),
+                                            ) {
+                                                InteractiveSearchSettingCard(
+                                                    id = setting.id,
+                                                    title = setting.title,
+                                                    subtitle = "${setting.subtitle} • Setting",
+                                                    iconRes = setting.iconRes,
+                                                    control = control,
+                                                    containerColor = cardColor,
+                                                    refreshNonce = settingsRefreshNonce,
+                                                    onSettingChanged = {
+                                                        SearchUsageTracker.record(
+                                                            context,
+                                                            SearchUsageTracker.suggestionKey("syssetting", setting.id),
+                                                        )
+                                                        settingsRefreshNonce++
+                                                    },
+                                                    onOpenFallback = { intent ->
+                                                        keyboardController?.hide()
+                                                        runCatching { context.startActivity(intent) }
+                                                        onFinish()
+                                                    },
+                                                )
+                                            }
+                                        } else {
+                                            FlatSearchResultRow(
+                                                title = setting.title,
+                                                subtitle = setting.subtitle,
+                                                sourceChip = "Setting",
+                                                iconRes = setting.iconRes,
+                                                containerColor = cardColor,
+                                                isTopmost = isTopmost,
+                                                onClick = {
+                                                    HapticUtil.performVirtualKeyHaptic(view)
+                                                    SearchUsageTracker.record(
+                                                        context,
+                                                        SearchUsageTracker.suggestionKey("syssetting", setting.id),
+                                                    )
+                                                    runCatching { context.startActivity(setting.intent) }
+                                                    onFinish()
+                                                },
+                                                modifier = Modifier.animateItem(),
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+
+                            SearchSectionKind.KOMOREBI_SETTINGS -> {
+                                if (isSettingsEnabled) {
+                                    itemsIndexed(
+                                        items = settingResults.take(maxResults),
+                                        key = { idx, item ->
+                                            val s = item.searchableItem
+                                            "flat_kset_${s.featureKey}_${s.targetSettingHighlightKey ?: s.title}_$idx"
+                                        },
+                                    ) { idx, item ->
+                                        val isTopmost = idx == 0 && topTarget == TopSearchTarget.KOMOREBI_SETTING
+                                        val cardColor = if (isTopmost) highlightColor else normalCardColor
+                                        val setting = item.searchableItem
+                                        val control = setting.control
+                                        if (control != null) {
+                                            Box(
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .animateItem()
+                                                    .clip(RoundedCornerShape(18.dp)),
+                                            ) {
+                                                InteractiveSearchSettingCard(
+                                                    id = "${setting.featureKey}:${setting.targetSettingHighlightKey ?: setting.title}",
+                                                    title = setting.title,
+                                                    subtitle = "${setting.description} • Setting",
+                                                    iconRes = setting.icon ?: R.drawable.rounded_settings_24,
+                                                    control = control,
+                                                    containerColor = cardColor,
+                                                    refreshNonce = settingsRefreshNonce,
+                                                    onSettingChanged = {
+                                                        SearchUsageTracker.record(
+                                                            context,
+                                                            SearchUsageTracker.settingKey(setting.featureKey, setting.title),
+                                                        )
+                                                        settingsRefreshNonce++
+                                                    },
+                                                    onOpenFallback = { intent ->
+                                                        keyboardController?.hide()
+                                                        runCatching { context.startActivity(intent) }
+                                                        onFinish()
+                                                    },
+                                                )
+                                            }
+                                        } else {
+                                            FlatSearchResultRow(
+                                                title = setting.title,
+                                                subtitle = if (setting.parentFeature != null) {
+                                                    "${setting.parentFeature} > ${setting.description}"
+                                                } else {
+                                                    setting.description
+                                                },
+                                                sourceChip = "Setting",
+                                                iconRes = setting.icon ?: R.drawable.rounded_settings_24,
+                                                containerColor = cardColor,
+                                                isTopmost = isTopmost,
+                                                onClick = {
+                                                    HapticUtil.performVirtualKeyHaptic(view)
+                                                    openKomorebiSetting(setting)
+                                                },
+                                                modifier = Modifier.animateItem(),
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+
+                            SearchSectionKind.SHORTCUTS -> {
+                                if (isShortcutsEnabled) {
+                                    itemsIndexed(
+                                        items = shortcutResults.take(maxResults),
+                                        key = { idx, shortcut -> "flat_shortcut_${shortcut.id}_$idx" },
+                                    ) { idx, shortcut ->
+                                        val isTopmost = idx == 0 && topTarget == TopSearchTarget.SHORTCUT
+                                        FlatSearchResultRow(
+                                            title = shortcut.shortLabel,
+                                            subtitle = if (shortcut.fromShizuku) "${shortcut.appName} • Shizuku" else shortcut.appName,
+                                            sourceChip = "Shortcut",
+                                            iconRes = shortcut.fallbackIconRes,
+                                            iconBitmap = shortcut.icon,
+                                            containerColor = if (isTopmost) highlightColor else normalCardColor,
+                                            isTopmost = isTopmost,
+                                            onClick = {
+                                                HapticUtil.performVirtualKeyHaptic(view)
+                                                SearchUsageTracker.record(context, SearchUsageTracker.suggestionKey("shortcut", shortcut.id))
+                                                SearchProviderDiscovery.launchShortcut(context, shortcut)
+                                                onFinish()
+                                            },
+                                            modifier = Modifier.animateItem(),
+                                        )
+                                    }
+                                }
+                            }
+
+                            SearchSectionKind.APP_FUNCTIONS -> {
+                                itemsIndexed(
+                                    items = appFunctions.take(maxResults),
+                                    key = { idx, fn -> "flat_appfn_${fn.packageName}_${fn.functionLabel}_$idx" },
+                                ) { idx, fn ->
+                                    val isTopmost = idx == 0 && topTarget == TopSearchTarget.APP_FUNCTION
+                                    FlatSearchResultRow(
                                         title = fn.functionLabel,
-                                        description = "${fn.appName} • App Function",
-                                        isEnabled = true,
-                                        onToggle = {},
+                                        subtitle = fn.appName,
+                                        sourceChip = "Action",
+                                        iconRes = R.drawable.rounded_extension_24,
+                                        iconBitmap = fn.icon,
+                                        containerColor = if (isTopmost) highlightColor else normalCardColor,
+                                        isTopmost = isTopmost,
                                         onClick = {
                                             HapticUtil.performVirtualKeyHaptic(view)
                                             fn.launchIntent?.let {
@@ -4146,99 +4052,1382 @@ fun PixelSearchResultsScreen(
                                             }
                                             onFinish()
                                         },
-                                        containerColor = if (isTopmost) highlightColor else normalCardColor,
-                                        iconRes = R.drawable.rounded_extension_24,
-                                        iconPainter = fn.icon?.let { remember(it) { BitmapPainter(it) } },
-                                        hasIconBackground = fn.icon == null,
-                                        showToggle = false,
-                                        hasMoreSettings = false,
+                                        modifier = Modifier.animateItem(),
                                     )
                                 }
                             }
-                        }
-                    }
-                }
 
-                // MATCHING SEARCH PROVIDERS & APP LINKS
-                if (activeScope == null && matchingProviders.isNotEmpty()) {
-                    item(key = "matching_providers_section") {
-                        Column(
-                            modifier = Modifier.fillMaxWidth().animateItem(),
-                            verticalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            SearchSectionHeader("Search Providers & App Links")
-                            RoundedCardContainer {
-                                matchingProviders.withIndex().toList().inReachabilityOrder(reachabilityLayout).forEach { (origIndex, provider) ->
-                                    val isTopmost = origIndex == 0 && topTarget == TopSearchTarget.MATCHING_PROVIDER
-                                    RaycastCommandRow(
+                            SearchSectionKind.MATCHING_PROVIDERS -> {
+                                itemsIndexed(
+                                    items = matchingProviders,
+                                    key = { idx, provider -> "flat_provider_${provider.id}_$idx" },
+                                ) { idx, provider ->
+                                    val isTopmost = idx == 0 && topTarget == TopSearchTarget.MATCHING_PROVIDER
+                                    FlatSearchResultRow(
                                         title = provider.title,
                                         subtitle = provider.subtitle.ifBlank { "Search in ${provider.title}" },
-                                        badge = provider.category,
+                                        sourceChip = "Scope",
                                         iconRes = provider.iconRes,
                                         iconBitmap = provider.appIcon,
                                         containerColor = if (isTopmost) highlightColor else normalCardColor,
+                                        isTopmost = isTopmost,
                                         onClick = {
                                             HapticUtil.performVirtualKeyHaptic(view)
                                             enterScope(provider)
                                         },
+                                        modifier = Modifier.animateItem(),
                                     )
+                                }
+                            }
+
+                            SearchSectionKind.WEB_SEARCH -> {
+                                if (isWebEnabled && settledQuery.isNotBlank()) {
+                                    item(key = "flat_web_search") {
+                                        val isTopmost = topTarget == TopSearchTarget.WEB_SEARCH
+                                        val trimmedWebQuery = settledQuery.trim()
+                                        val isUrl = remember(trimmedWebQuery) {
+                                            trimmedWebQuery.isNotEmpty() && isLikelyUrl(trimmedWebQuery)
+                                        }
+                                        val actionTitle = if (isUrl) {
+                                            stringResource(R.string.pixel_search_open_url_action, trimmedWebQuery)
+                                        } else {
+                                            stringResource(R.string.pixel_search_web_search_action, trimmedWebQuery)
+                                        }
+                                        FlatSearchResultRow(
+                                            title = actionTitle,
+                                            subtitle = if (isUrl) "Open in browser" else "Search with $searchEngine",
+                                            sourceChip = "Web",
+                                            iconRes = if (isUrl) R.drawable.rounded_link_24 else R.drawable.rounded_language_24,
+                                            containerColor = if (isTopmost) highlightColor else normalCardColor,
+                                            isTopmost = isTopmost,
+                                            onClick = {
+                                                HapticUtil.performVirtualKeyHaptic(view)
+                                                launchWebSearch(context, trimmedWebQuery, isBubblesWebEnabled, searchEngine)
+                                                onFinish()
+                                            },
+                                            modifier = Modifier.animateItem(),
+                                        )
+                                    }
                                 }
                             }
                         }
                     }
-                }
-
-                // WEB SEARCH
-                val showWebSection =
-                    (activeScope?.kind == SearchProviderKind.WEB) ||
-                        (activeScope == null && isWebEnabled && settledQuery.isNotBlank())
-                if (showWebSection) {
-                    val isTopmost = topTarget == TopSearchTarget.WEB_SEARCH
-                    item(key = "web_section") {
-                        val trimmedWebQuery = settledQuery.trim()
-                        val isUrl = remember(trimmedWebQuery) {
-                            trimmedWebQuery.isNotEmpty() && isLikelyUrl(trimmedWebQuery)
-                        }
-                        val actionTitle = when {
-                            trimmedWebQuery.isEmpty() -> "Search the web with $searchEngine"
-                            isUrl -> stringResource(R.string.pixel_search_open_url_action, trimmedWebQuery)
-                            else -> stringResource(R.string.pixel_search_web_search_action, trimmedWebQuery)
-                        }
-                        val actionDescription = if (trimmedWebQuery.isEmpty()) {
-                            "Type a search query or URL and press search"
-                        } else {
-                            null
-                        }
-                        val webIcon = if (isUrl) R.drawable.rounded_link_24 else R.drawable.rounded_language_24
-
-                        Column(
-                            modifier = Modifier.fillMaxWidth().animateItem(),
-                            verticalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            SearchSectionHeader(stringResource(R.string.pixel_search_section_web))
-                            RoundedCardContainer {
-                                FeatureCard(
-                                    title = actionTitle,
-                                    description = actionDescription,
-                                    isEnabled = true,
-                                    onToggle = {},
-                                    onClick = {
-                                        HapticUtil.performVirtualKeyHaptic(view)
-                                        if (trimmedWebQuery.isNotEmpty()) {
-                                            launchWebSearch(context, trimmedWebQuery, isBubblesWebEnabled, searchEngine)
-                                            onFinish()
-                                        } else {
-                                            runCatching { focusRequester.requestFocus() }
-                                            keyboardController?.show()
+                } else {
+                    // SECTIONED MODE: Ordered dynamically so the section owning topTarget is GUARANTEED AT INDEX 0!
+                    for (section in orderedSections) {
+                        when (section) {
+                            SearchSectionKind.CALCULATOR -> {
+                                if (activeScope == null && calcResult != null) {
+                                    item(key = "calc_section") {
+                                        val isTopmost = topTarget == TopSearchTarget.CALCULATOR
+                                        Column(
+                                            modifier = Modifier.fillMaxWidth().animateItem(),
+                                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                                        ) {
+                                            SearchSectionHeader(calcResult.category)
+                                            RoundedCardContainer {
+                                                Surface(
+                                                    color = if (isTopmost) highlightColor else normalCardColor,
+                                                    modifier = Modifier
+                                                        .fillMaxWidth()
+                                                        .clickable {
+                                                            HapticUtil.performVirtualKeyHaptic(view)
+                                                            copyPlainText("Calculator Result", calcResult.copyValue, "Copied ${calcResult.formattedResult}")
+                                                            onFinish()
+                                                        },
+                                                ) {
+                                                    Row(
+                                                        modifier = Modifier
+                                                            .fillMaxWidth()
+                                                            .padding(horizontal = 16.dp, vertical = 14.dp),
+                                                        verticalAlignment = Alignment.CenterVertically,
+                                                        horizontalArrangement = Arrangement.spacedBy(14.dp),
+                                                    ) {
+                                                        Surface(
+                                                            shape = RoundedCornerShape(12.dp),
+                                                            color = MaterialTheme.colorScheme.primary.copy(alpha = 0.14f),
+                                                            modifier = Modifier.size(40.dp),
+                                                        ) {
+                                                            Box(contentAlignment = Alignment.Center) {
+                                                                Icon(
+                                                                    painter = painterResource(R.drawable.rounded_calculate_24),
+                                                                    contentDescription = null,
+                                                                    tint = MaterialTheme.colorScheme.primary,
+                                                                    modifier = Modifier.size(22.dp),
+                                                                )
+                                                            }
+                                                        }
+                                                        Column(modifier = Modifier.weight(1f)) {
+                                                            Text(
+                                                                text = calcResult.formattedResult,
+                                                                style = MaterialTheme.typography.titleLarge,
+                                                                fontWeight = FontWeight.Bold,
+                                                                color = MaterialTheme.colorScheme.onSurface,
+                                                                maxLines = 2,
+                                                                overflow = TextOverflow.Ellipsis,
+                                                            )
+                                                            Text(
+                                                                text = "${calcResult.expression} • ${calcResult.subtitle}",
+                                                                style = MaterialTheme.typography.bodySmall,
+                                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                                maxLines = 2,
+                                                                overflow = TextOverflow.Ellipsis,
+                                                            )
+                                                        }
+                                                        Surface(
+                                                            shape = RoundedCornerShape(8.dp),
+                                                            color = MaterialTheme.colorScheme.primaryContainer,
+                                                        ) {
+                                                            Text(
+                                                                text = "Copy",
+                                                                style = MaterialTheme.typography.labelSmall,
+                                                                fontWeight = FontWeight.SemiBold,
+                                                                color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                                            )
+                                                        }
+                                                    }
+                                                }
+                                            }
                                         }
-                                    },
-                                    containerColor = if (isTopmost) highlightColor else normalCardColor,
-                                    iconRes = webIcon,
-                                    hasIconBackground = false,
-                                    iconTint = MaterialTheme.colorScheme.primary,
-                                    showToggle = false,
-                                    hasMoreSettings = false,
-                                )
+                                    }
+                                }
+                            }
+
+                            SearchSectionKind.CUSTOM_ALIASES -> {
+                                if (activeScope == null && matchingCustomAliases.isNotEmpty()) {
+                                    item(key = "custom_aliases_section") {
+                                        Column(
+                                            modifier = Modifier.fillMaxWidth().animateItem(),
+                                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                                        ) {
+                                            SearchSectionHeader("Custom Aliases")
+                                            RoundedCardContainer {
+                                                matchingCustomAliases.withIndex().toList().inReachabilityOrder(reachabilityLayout).forEach { (origIndex, aliasItem) ->
+                                                    val isTopmost = origIndex == 0 && topTarget == TopSearchTarget.CUSTOM_ALIAS
+                                                    RaycastCommandRow(
+                                                        title = aliasItem.targetTitle,
+                                                        subtitle = "Trigger alias: ${aliasItem.alias}",
+                                                        badge = aliasItem.alias,
+                                                        iconRes = R.drawable.rounded_label_24,
+                                                        containerColor = if (isTopmost) highlightColor else normalCardColor,
+                                                        onClick = {
+                                                            HapticUtil.performVirtualKeyHaptic(view)
+                                                            executeCustomAlias(aliasItem)
+                                                        },
+                                                    )
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+
+                            SearchSectionKind.COMMANDS -> {
+                                if (internalCommands.isNotEmpty()) {
+                                    item(key = "commands_section") {
+                                        Column(
+                                            modifier = Modifier.fillMaxWidth().animateItem(),
+                                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                                        ) {
+                                            SearchSectionHeader("Komorebi Commands")
+                                            RoundedCardContainer {
+                                                internalCommands.withIndex().toList().inReachabilityOrder(reachabilityLayout).forEach { (origIndex, cmd) ->
+                                                    val isTopmost = origIndex == 0 && topTarget == TopSearchTarget.INTERNAL_COMMAND
+                                                    FeatureCard(
+                                                        title = cmd.title,
+                                                        description = cmd.description,
+                                                        isEnabled = true,
+                                                        onToggle = {},
+                                                        onClick = {
+                                                            HapticUtil.performVirtualKeyHaptic(view)
+                                                            SearchUsageTracker.record(context, SearchUsageTracker.suggestionKey("command", cmd.id))
+                                                            cmd.onExecute(context)
+                                                            if (cmd.closesSearchUi) onFinish()
+                                                        },
+                                                        containerColor = if (isTopmost) highlightColor else normalCardColor,
+                                                        iconRes = cmd.iconRes,
+                                                        showToggle = false,
+                                                        hasMoreSettings = true,
+                                                    )
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+
+                            SearchSectionKind.ROUTINES -> {
+                                if (activeScope == null && matchingRoutines.isNotEmpty()) {
+                                    item(key = "routines_section") {
+                                        Column(
+                                            modifier = Modifier.fillMaxWidth().animateItem(),
+                                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                                        ) {
+                                            SearchSectionHeader("Routines")
+                                            matchingRoutines.withIndex().toList().inReachabilityOrder(reachabilityLayout).forEach { (origIndex, routine) ->
+                                                val isTopmost = origIndex == 0 && topTarget == TopSearchTarget.ROUTINE
+                                                InlineRoutineRunnerCard(
+                                                    routine = routine,
+                                                    alias = CustomAliasRepository.getAliasForTarget(context, "routine:${routine.id}"),
+                                                    containerColor = if (isTopmost) highlightColor else normalCardColor,
+                                                    onEdit = {
+                                                        editingRoutine = routine
+                                                        showRoutineBuilder = true
+                                                    },
+                                                    onCompleted = { ok, msg ->
+                                                        assistantFeedback = AssistantFeedback(ok, msg)
+                                                    },
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+
+                            SearchSectionKind.TOOLS -> {
+                                if (activeScope == null && matchingToolActions.isNotEmpty()) {
+                                    item(key = "tools_section") {
+                                        Column(
+                                            modifier = Modifier.fillMaxWidth().animateItem(),
+                                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                                        ) {
+                                            SearchSectionHeader(
+                                                if (matchingToolActions.any { it.id.startsWith("assistant_") || it.id.startsWith("tool_") }) {
+                                                    "Assistant"
+                                                } else {
+                                                    "Launcher Tools"
+                                                },
+                                            )
+                                            RoundedCardContainer {
+                                                matchingToolActions.withIndex().toList().inReachabilityOrder(reachabilityLayout).forEach { (origIndex, action) ->
+                                                    val isTopmost = origIndex == 0 && topTarget == TopSearchTarget.TOOL_ACTION
+                                                    RaycastCommandRow(
+                                                        title = action.title,
+                                                        subtitle = action.subtitle,
+                                                        badge = action.badge,
+                                                        iconRes = action.iconRes,
+                                                        containerColor = if (isTopmost) highlightColor else normalCardColor,
+                                                        onClick = { executeBuiltInAction(action) },
+                                                    )
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+
+                            SearchSectionKind.SNIPPETS -> {
+                                if (activeScope == null && matchingSnippets.isNotEmpty()) {
+                                    item(key = "snippets_section") {
+                                        Column(
+                                            modifier = Modifier.fillMaxWidth().animateItem(),
+                                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                                        ) {
+                                            SearchSectionHeader("Snippets")
+                                            RoundedCardContainer {
+                                                matchingSnippets.withIndex().toList().inReachabilityOrder(reachabilityLayout).forEach { (origIndex, snippet) ->
+                                                    val isTopmost = origIndex == 0 && topTarget == TopSearchTarget.SNIPPET
+                                                    val preview = remember(snippet.id, snippet.content) {
+                                                        SnippetsRepository.expandContent(snippet.content).replace("\n", " ")
+                                                    }
+                                                    RaycastCommandRow(
+                                                        title = snippet.name,
+                                                        subtitle = preview,
+                                                        badge = snippet.keyword.ifBlank { "Snippet" },
+                                                        iconRes = R.drawable.rounded_edit_note_24,
+                                                        containerColor = if (isTopmost) highlightColor else normalCardColor,
+                                                        onClick = {
+                                                            HapticUtil.performVirtualKeyHaptic(view)
+                                                            SearchUsageTracker.record(context, SearchUsageTracker.suggestionKey("snippet", snippet.id))
+                                                            val expanded = SnippetsRepository.expandAndCopy(context, snippet)
+                                                            Toast.makeText(context, "Copied snippet: ${expanded.take(40)}", Toast.LENGTH_SHORT).show()
+                                                            onFinish()
+                                                        },
+                                                    )
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+
+                            SearchSectionKind.QUICKLINKS -> {
+                                if (activeScope == null && matchingQuicklinks.isNotEmpty()) {
+                                    item(key = "quicklinks_section") {
+                                        Column(
+                                            modifier = Modifier.fillMaxWidth().animateItem(),
+                                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                                        ) {
+                                            SearchSectionHeader("Quicklinks")
+                                            RoundedCardContainer {
+                                                matchingQuicklinks.withIndex().toList().inReachabilityOrder(reachabilityLayout).forEach { (origIndex, link) ->
+                                                    val isTopmost = origIndex == 0 && topTarget == TopSearchTarget.QUICKLINK
+                                                    val arg = remember(trimmedQuery, link.keyword) {
+                                                        val parts = trimmedQuery.split(Regex("\\s+"), limit = 2)
+                                                        if (link.keyword.isNotBlank() && parts[0].equals(link.keyword, ignoreCase = true) && parts.size > 1) {
+                                                            parts[1]
+                                                        } else {
+                                                            ""
+                                                        }
+                                                    }
+                                                    RaycastCommandRow(
+                                                        title = if (arg.isNotBlank()) "${link.name}: $arg" else link.name,
+                                                        subtitle = link.urlTemplate,
+                                                        badge = link.keyword.ifBlank { "Link" },
+                                                        iconRes = R.drawable.rounded_link_24,
+                                                        containerColor = if (isTopmost) highlightColor else normalCardColor,
+                                                        onClick = {
+                                                            HapticUtil.performVirtualKeyHaptic(view)
+                                                            SearchUsageTracker.record(context, SearchUsageTracker.suggestionKey("quicklink", link.id))
+                                                            QuicklinksRepository.launch(context, link, arg)
+                                                            onFinish()
+                                                        },
+                                                    )
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+
+                            SearchSectionKind.ROUTES -> {
+                                if (activeScope == null && entityRoutes.isNotEmpty()) {
+                                    item(key = "routes_section") {
+                                        Column(
+                                            modifier = Modifier.fillMaxWidth().animateItem(),
+                                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                                        ) {
+                                            SearchSectionHeader("Directions & Places")
+                                            RoundedCardContainer {
+                                                entityRoutes.withIndex().toList().inReachabilityOrder(reachabilityLayout).forEach { (origIndex, route) ->
+                                                    val isTopmost = origIndex == 0 && topTarget == TopSearchTarget.ENTITY_ROUTE
+                                                    Surface(
+                                                        color = if (isTopmost) highlightColor else normalCardColor,
+                                                        modifier = Modifier
+                                                            .fillMaxWidth()
+                                                            .clickable {
+                                                                HapticUtil.performVirtualKeyHaptic(view)
+                                                                runCatching { context.startActivity(route.navigationIntent) }
+                                                                    .onFailure { runCatching { context.startActivity(route.mapIntent) } }
+                                                                onFinish()
+                                                            },
+                                                    ) {
+                                                        Column(
+                                                            modifier = Modifier
+                                                                .fillMaxWidth()
+                                                                .padding(16.dp),
+                                                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                                                        ) {
+                                                            Row(
+                                                                verticalAlignment = Alignment.CenterVertically,
+                                                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                                            ) {
+                                                                Icon(
+                                                                    painter = painterResource(R.drawable.rounded_location_on_24),
+                                                                    contentDescription = null,
+                                                                    tint = MaterialTheme.colorScheme.primary,
+                                                                    modifier = Modifier.size(24.dp),
+                                                                )
+                                                                Column(modifier = Modifier.weight(1f)) {
+                                                                    Text(
+                                                                        text = route.label,
+                                                                        style = MaterialTheme.typography.titleSmall,
+                                                                        fontWeight = FontWeight.SemiBold,
+                                                                        maxLines = 1,
+                                                                        overflow = TextOverflow.Ellipsis,
+                                                                    )
+                                                                    Text(
+                                                                        text = "${route.address} • ${route.sourceLabel}",
+                                                                        style = MaterialTheme.typography.bodySmall,
+                                                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                                        maxLines = 2,
+                                                                        overflow = TextOverflow.Ellipsis,
+                                                                    )
+                                                                }
+                                                            }
+                                                            Row(
+                                                                modifier = Modifier.horizontalScroll(rememberScrollState()),
+                                                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                                            ) {
+                                                                val options = route.navigationOptions.ifEmpty {
+                                                                    listOf(
+                                                                        com.aislingheart.komorebi.search.EntityNavigationOption(
+                                                                            id = "default",
+                                                                            label = "Navigate",
+                                                                            intent = route.navigationIntent,
+                                                                        ),
+                                                                    )
+                                                                }
+                                                                options.forEach { option ->
+                                                                    FilledTonalButton(
+                                                                        onClick = {
+                                                                            HapticUtil.performVirtualKeyHaptic(view)
+                                                                            runCatching { context.startActivity(option.intent) }
+                                                                                .onFailure { runCatching { context.startActivity(route.mapIntent) } }
+                                                                            onFinish()
+                                                                        },
+                                                                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
+                                                                    ) {
+                                                                        Icon(
+                                                                            painter = painterResource(R.drawable.rounded_navigation_24),
+                                                                            contentDescription = null,
+                                                                            modifier = Modifier.size(16.dp),
+                                                                        )
+                                                                        Spacer(modifier = Modifier.width(6.dp))
+                                                                        Text(option.label, style = MaterialTheme.typography.labelMedium)
+                                                                    }
+                                                                }
+                                                                OutlinedButton(
+                                                                    onClick = {
+                                                                        HapticUtil.performVirtualKeyHaptic(view)
+                                                                        runCatching { context.startActivity(route.mapIntent) }
+                                                                        onFinish()
+                                                                    },
+                                                                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
+                                                                ) {
+                                                                    Text("View Map", style = MaterialTheme.typography.labelMedium)
+                                                                }
+                                                            }
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+
+                            SearchSectionKind.APPS -> {
+                                if (isAppsEnabled && appResults.isNotEmpty()) {
+                                    item(key = "apps_section") {
+                                        Column(
+                                            modifier = Modifier.fillMaxWidth().animateItem(),
+                                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                                        ) {
+                                            SearchSectionHeader(stringResource(R.string.pixel_search_section_apps))
+                                            RoundedCardContainer {
+                                                appResults.take(maxResults).withIndex().toList().inReachabilityOrder(reachabilityLayout).forEach { (origIndex, app) ->
+                                                    val isTopmost = origIndex == 0 && topTarget == TopSearchTarget.APP
+                                                    FeatureCard(
+                                                        title = app.appName,
+                                                        isEnabled = true,
+                                                        onToggle = {},
+                                                        onClick = {
+                                                            HapticUtil.performVirtualKeyHaptic(view)
+                                                            launchApp(context, app.packageName)
+                                                            onFinish()
+                                                        },
+                                                        onLongClick = {
+                                                            openAppActionSheet(app)
+                                                        },
+                                                        customTrailingContent = {
+                                                            IconButton(
+                                                                onClick = {
+                                                                    HapticUtil.performVirtualKeyHaptic(view)
+                                                                    openAppActionSheet(app)
+                                                                },
+                                                            ) {
+                                                                Icon(
+                                                                    painter = painterResource(R.drawable.rounded_more_vert_24),
+                                                                    contentDescription = "App actions",
+                                                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                                    modifier = Modifier.size(18.dp),
+                                                                )
+                                                            }
+                                                        },
+                                                        containerColor = if (isTopmost) highlightColor else normalCardColor,
+                                                        showToggle = false,
+                                                        hasMoreSettings = false,
+                                                        iconPainter = if (app.icon != null) {
+                                                            BitmapPainter(app.icon)
+                                                        } else null,
+                                                        iconRes = if (app.icon == null) R.drawable.rounded_apps_24 else null,
+                                                        iconSize = 36.dp,
+                                                        hasIconBackground = app.icon == null,
+                                                    )
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+
+                            SearchSectionKind.PREFIX_SCOPE -> {
+                                if (activeScope == null && prefixSuggestion != null) {
+                                    val suggestion = prefixSuggestion
+                                    item(key = "prefix_scope_section") {
+                                        val isTopmost = topTarget == TopSearchTarget.PREFIX_SCOPE
+                                        Column(
+                                            modifier = Modifier.fillMaxWidth().animateItem(),
+                                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                                        ) {
+                                            SearchSectionHeader("Scope Search")
+                                            RoundedCardContainer {
+                                                FeatureCard(
+                                                    title = "Search in ${suggestion.provider.title}",
+                                                    description = if (isTopmost) {
+                                                        "${suggestion.provider.subtitle} • Press Tab or Enter to lock scope"
+                                                    } else {
+                                                        "${suggestion.provider.subtitle} • Press Tab to lock scope"
+                                                    },
+                                                    isEnabled = true,
+                                                    onToggle = {},
+                                                    onClick = { enterScope(suggestion.provider) },
+                                                    containerColor = if (isTopmost) highlightColor else normalCardColor,
+                                                    iconRes = suggestion.provider.iconRes,
+                                                    iconPainter = suggestion.provider.appIcon?.let { remember(it) { BitmapPainter(it) } },
+                                                    hasIconBackground = suggestion.provider.appIcon == null,
+                                                    showToggle = false,
+                                                    hasMoreSettings = false,
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+
+                            SearchSectionKind.CONTACTS -> {
+                                if ((isContactsEnabled || activeScope?.kind == SearchProviderKind.CONTACTS) && contactResults.isNotEmpty()) {
+                                    item(key = "contacts_section") {
+                                        val contactsToShow = if (activeScope?.kind == SearchProviderKind.CONTACTS) {
+                                            contactResults
+                                        } else {
+                                            contactResults.take(maxResults)
+                                        }
+                                        Column(
+                                            modifier = Modifier.fillMaxWidth().animateItem(),
+                                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                                        ) {
+                                            SearchSectionHeader(stringResource(R.string.pixel_search_section_contacts))
+                                            RoundedCardContainer {
+                                                contactsToShow.withIndex().toList().inReachabilityOrder(reachabilityLayout).forEach { (origIndex, contact) ->
+                                                    val isTopmost = origIndex == 0 && topTarget == TopSearchTarget.CONTACT
+                                                    ListItem(
+                                                        onClick = {
+                                                            HapticUtil.performVirtualKeyHaptic(view)
+                                                            openContact(contact)
+                                                        },
+                                                        onLongClick = {
+                                                            HapticUtil.performVirtualKeyHaptic(view)
+                                                            activeActionSheetTarget = ActionSheetTarget.ContactTarget(
+                                                                contact = contact,
+                                                                isPinned = CustomAliasRepository.isPinned(context, "contact:${contact.id}"),
+                                                            )
+                                                        },
+                                                        modifier = Modifier.fillMaxWidth(),
+                                                        leadingContent = {
+                                                            if (!contact.photoUri.isNullOrBlank()) {
+                                                                AsyncImage(
+                                                                    model = contact.photoUri,
+                                                                    contentDescription = contact.name,
+                                                                    modifier = Modifier
+                                                                        .size(40.dp)
+                                                                        .clip(CircleShape),
+                                                                    contentScale = ContentScale.Crop,
+                                                                )
+                                                            } else {
+                                                                Box(
+                                                                    modifier = Modifier
+                                                                        .size(40.dp)
+                                                                        .clip(CircleShape)
+                                                                        .background(ColorUtil.getPastelColorFor(contact.name)),
+                                                                    contentAlignment = Alignment.Center,
+                                                                ) {
+                                                                    Text(
+                                                                        text = contact.name.take(1).uppercase(),
+                                                                        style = MaterialTheme.typography.titleMedium,
+                                                                        color = ColorUtil.getVibrantColorFor(contact.name),
+                                                                    )
+                                                                }
+                                                            }
+                                                        },
+                                                        supportingContent = {
+                                                            contact.phoneNumber?.let {
+                                                                Text(
+                                                                    text = it,
+                                                                    style = MaterialTheme.typography.bodyMedium,
+                                                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                                )
+                                                            }
+                                                        },
+                                                        trailingContent = {
+                                                            contact.phoneNumber?.let { num ->
+                                                                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                                                    IconButton(onClick = {
+                                                                        HapticUtil.performVirtualKeyHaptic(view)
+                                                                        SearchUsageTracker.record(
+                                                                            context,
+                                                                            SearchUsageTracker.suggestionKey("contact", contact.id),
+                                                                        )
+                                                                        val callIntent = Intent(Intent.ACTION_DIAL, Uri.parse("tel:${Uri.encode(num)}"))
+                                                                        runCatching { context.startActivity(callIntent) }
+                                                                        onFinish()
+                                                                    }) {
+                                                                        Icon(
+                                                                            painter = painterResource(R.drawable.rounded_call_24),
+                                                                            contentDescription = null,
+                                                                            tint = MaterialTheme.colorScheme.primary,
+                                                                            modifier = Modifier.size(22.dp),
+                                                                        )
+                                                                    }
+                                                                    IconButton(onClick = {
+                                                                        HapticUtil.performVirtualKeyHaptic(view)
+                                                                        SearchUsageTracker.record(
+                                                                            context,
+                                                                            SearchUsageTracker.suggestionKey("contact", contact.id),
+                                                                        )
+                                                                        val smsIntent = Intent(Intent.ACTION_SENDTO, Uri.parse("smsto:${Uri.encode(num)}"))
+                                                                        runCatching { context.startActivity(smsIntent) }
+                                                                        onFinish()
+                                                                    }) {
+                                                                        Icon(
+                                                                            painter = painterResource(R.drawable.rounded_chat_bubble_24),
+                                                                            contentDescription = null,
+                                                                            tint = MaterialTheme.colorScheme.primary,
+                                                                            modifier = Modifier.size(22.dp),
+                                                                        )
+                                                                    }
+                                                                }
+                                                            }
+                                                        },
+                                                        colors = ListItemDefaults.colors(
+                                                            containerColor = if (isTopmost) highlightColor else normalCardColor,
+                                                        ),
+                                                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 16.dp),
+                                                    ) {
+                                                        Text(
+                                                            text = contact.name,
+                                                            style = MaterialTheme.typography.bodyLarge,
+                                                            color = MaterialTheme.colorScheme.onSurface,
+                                                            maxLines = 1,
+                                                            overflow = TextOverflow.Ellipsis,
+                                                        )
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+
+                            SearchSectionKind.NOTIFICATIONS -> {
+                                if (notificationsSearchEnabled && notificationResults.isNotEmpty()) {
+                                    item(key = "notifications_section") {
+                                        Column(
+                                            modifier = Modifier.fillMaxWidth().animateItem(),
+                                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                                        ) {
+                                            SearchSectionHeader("Notifications")
+                                            RoundedCardContainer {
+                                                notificationResults.withIndex().toList().inReachabilityOrder(reachabilityLayout).forEach { (origIndex, notification) ->
+                                                    val isTopmost = origIndex == 0 && topTarget == TopSearchTarget.NOTIFICATION
+                                                    RaycastCommandRow(
+                                                        title = notification.title,
+                                                        subtitle = notification.text.ifBlank { notification.appLabel },
+                                                        badge = notification.appLabel,
+                                                        iconRes = R.drawable.rounded_notifications_24,
+                                                        containerColor = if (isTopmost) highlightColor else normalCardColor,
+                                                        onClick = {
+                                                            HapticUtil.performVirtualKeyHaptic(view)
+                                                            if (ActiveNotificationStore.open(context, notification)) {
+                                                                onFinish()
+                                                            }
+                                                        },
+                                                        onLongClick = {
+                                                            HapticUtil.performVirtualKeyHaptic(view)
+                                                            activeActionSheetTarget = ActionSheetTarget.NotificationTarget(notification)
+                                                        },
+                                                    )
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+
+                            SearchSectionKind.MEDIA -> {
+                                if (isMediaEnabled && mediaResults.isNotEmpty()) {
+                                    item(key = "media_section") {
+                                        Column(
+                                            modifier = Modifier.fillMaxWidth().animateItem(),
+                                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                                        ) {
+                                            SearchSectionHeader(stringResource(R.string.pixel_search_section_media))
+                                            val cappedMedia = mediaResults.take(maxResults)
+                                            val mediaCarouselState = rememberCarouselState { cappedMedia.size }
+                                            HorizontalMultiBrowseCarousel(
+                                                state = mediaCarouselState,
+                                                preferredItemWidth = 140.dp,
+                                                itemSpacing = 8.dp,
+                                                contentPadding = PaddingValues(horizontal = 0.dp),
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .height(160.dp),
+                                            ) { index ->
+                                                val media = cappedMedia[index]
+                                                val isTopmost = index == 0 && topTarget == TopSearchTarget.MEDIA
+                                                Box(
+                                                    modifier = Modifier
+                                                        .fillMaxSize()
+                                                        .maskClip(RoundedCornerShape(20.dp))
+                                                        .then(
+                                                            if (isTopmost) {
+                                                                Modifier.border(
+                                                                    width = 2.5.dp,
+                                                                    color = MaterialTheme.colorScheme.primary,
+                                                                    shape = RoundedCornerShape(20.dp),
+                                                                )
+                                                            } else {
+                                                                Modifier
+                                                            },
+                                                        )
+                                                        .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                                                        .clickable {
+                                                            HapticUtil.performVirtualKeyHaptic(view)
+                                                            launchFile(context, media)
+                                                            onFinish()
+                                                        },
+                                                ) {
+                                                    AsyncImage(
+                                                        model = media.uri,
+                                                        contentDescription = media.displayName,
+                                                        contentScale = ContentScale.Crop,
+                                                        modifier = Modifier.fillMaxSize(),
+                                                    )
+
+                                                    if (media.isVideo || media.isGif) {
+                                                        Box(
+                                                            modifier = Modifier
+                                                                .align(Alignment.TopStart)
+                                                                .padding(8.dp)
+                                                                .background(
+                                                                    Color.Black.copy(alpha = 0.6f),
+                                                                    shape = RoundedCornerShape(8.dp),
+                                                                )
+                                                                .padding(horizontal = 6.dp, vertical = 2.dp),
+                                                            contentAlignment = Alignment.Center,
+                                                        ) {
+                                                            Row(
+                                                                verticalAlignment = Alignment.CenterVertically,
+                                                                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                                            ) {
+                                                                if (media.isVideo) {
+                                                                    Icon(
+                                                                        painter = painterResource(R.drawable.rounded_play_arrow_24),
+                                                                        contentDescription = null,
+                                                                        tint = Color.White,
+                                                                        modifier = Modifier.size(12.dp),
+                                                                    )
+                                                                } else {
+                                                                    Text(
+                                                                        text = "GIF",
+                                                                        style = MaterialTheme.typography.labelSmall,
+                                                                        fontWeight = FontWeight.Bold,
+                                                                        color = Color.White,
+                                                                    )
+                                                                }
+                                                            }
+                                                        }
+                                                    }
+
+                                                    IconButton(
+                                                        onClick = {
+                                                            HapticUtil.performVirtualKeyHaptic(view)
+                                                            selectedFileForAction = media
+                                                        },
+                                                        modifier = Modifier
+                                                            .align(Alignment.TopEnd)
+                                                            .padding(4.dp)
+                                                            .size(32.dp),
+                                                    ) {
+                                                        Icon(
+                                                            painter = painterResource(R.drawable.rounded_more_vert_24),
+                                                            contentDescription = null,
+                                                            tint = Color.White,
+                                                            modifier = Modifier.size(18.dp),
+                                                        )
+                                                    }
+
+                                                    Box(
+                                                        modifier = Modifier
+                                                            .align(Alignment.BottomCenter)
+                                                            .fillMaxWidth()
+                                                            .background(
+                                                                Brush.verticalGradient(
+                                                                    colors = listOf(
+                                                                        Color.Transparent,
+                                                                        Color.Black.copy(alpha = 0.75f),
+                                                                    ),
+                                                                ),
+                                                            )
+                                                            .padding(horizontal = 8.dp, vertical = 6.dp),
+                                                    ) {
+                                                        Column {
+                                                            Text(
+                                                                text = media.displayName,
+                                                                style = MaterialTheme.typography.labelMedium,
+                                                                fontWeight = FontWeight.SemiBold,
+                                                                color = Color.White,
+                                                                maxLines = 1,
+                                                                overflow = TextOverflow.Ellipsis,
+                                                            )
+                                                            Text(
+                                                                text = FileSearchUtil.formatFileSize(media.sizeBytes),
+                                                                style = MaterialTheme.typography.labelSmall,
+                                                                color = Color.White.copy(alpha = 0.75f),
+                                                            )
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+
+                            SearchSectionKind.FILES -> {
+                                if ((isFilesEnabled || activeScope?.kind == SearchProviderKind.FILES) && fileResults.isNotEmpty()) {
+                                    item(key = "files_section") {
+                                        val filesToShow = if (activeScope?.kind == SearchProviderKind.FILES) {
+                                            fileResults
+                                        } else {
+                                            fileResults.take(maxResults)
+                                        }
+                                        Column(
+                                            modifier = Modifier.fillMaxWidth().animateItem(),
+                                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                                        ) {
+                                            SearchSectionHeader(stringResource(R.string.pixel_search_section_files))
+                                            RoundedCardContainer {
+                                                filesToShow.withIndex().toList().inReachabilityOrder(reachabilityLayout).forEach { (origIndex, file) ->
+                                                    val isTopmost = origIndex == 0 && topTarget == TopSearchTarget.FILE
+                                                    ListItem(
+                                                        onClick = {
+                                                            HapticUtil.performVirtualKeyHaptic(view)
+                                                            launchFile(context, file)
+                                                            onFinish()
+                                                        },
+                                                        onLongClick = {
+                                                            HapticUtil.performVirtualKeyHaptic(view)
+                                                            selectedFileForAction = file
+                                                        },
+                                                        modifier = Modifier.fillMaxWidth(),
+                                                        leadingContent = {
+                                                            Box(
+                                                                modifier = Modifier
+                                                                    .size(40.dp)
+                                                                    .clip(CircleShape)
+                                                                    .background(ColorUtil.getPastelColorFor(file.displayName)),
+                                                                contentAlignment = Alignment.Center,
+                                                            ) {
+                                                                Icon(
+                                                                    painter = painterResource(file.iconRes),
+                                                                    contentDescription = null,
+                                                                    tint = ColorUtil.getVibrantColorFor(file.displayName),
+                                                                    modifier = Modifier.size(22.dp),
+                                                                )
+                                                            }
+                                                        },
+                                                        supportingContent = {
+                                                            val snippet = fileDocumentSnippets[file.id]
+                                                            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                                                if (!snippet.isNullOrBlank()) {
+                                                                    Text(
+                                                                        text = snippet,
+                                                                        style = MaterialTheme.typography.bodySmall,
+                                                                        color = MaterialTheme.colorScheme.primary,
+                                                                        maxLines = 2,
+                                                                        overflow = TextOverflow.Ellipsis,
+                                                                    )
+                                                                }
+                                                                Text(
+                                                                    text = FileSearchUtil.formatFileSize(file.sizeBytes),
+                                                                    style = MaterialTheme.typography.bodyMedium,
+                                                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                                )
+                                                            }
+                                                        },
+                                                        trailingContent = {
+                                                            IconButton(onClick = {
+                                                                HapticUtil.performVirtualKeyHaptic(view)
+                                                                selectedFileForAction = file
+                                                            }) {
+                                                                Icon(
+                                                                    painter = painterResource(R.drawable.rounded_more_vert_24),
+                                                                    contentDescription = null,
+                                                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                                    modifier = Modifier.size(20.dp),
+                                                                )
+                                                            }
+                                                        },
+                                                        colors = ListItemDefaults.colors(
+                                                            containerColor = if (isTopmost) highlightColor else normalCardColor,
+                                                        ),
+                                                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+                                                    ) {
+                                                        Text(
+                                                            text = file.displayName,
+                                                            style = MaterialTheme.typography.bodyLarge,
+                                                            color = MaterialTheme.colorScheme.onSurface,
+                                                            maxLines = 1,
+                                                            overflow = TextOverflow.Ellipsis,
+                                                        )
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+
+                            SearchSectionKind.LOCAL_TASKS -> {
+                                if (activeScope == null && universalLocalResults.taskHits.isNotEmpty()) {
+                                    item(key = "local_fts_tasks_section") {
+                                        if (topTarget == TopSearchTarget.LOCAL_TASK) {
+                                            Column(
+                                                modifier = Modifier.fillMaxWidth().animateItem(),
+                                                verticalArrangement = Arrangement.spacedBy(8.dp),
+                                            ) {
+                                                SearchSectionHeader("Tasks")
+                                                RoundedCardContainer {
+                                                    universalLocalResults.taskHits.withIndex().toList().inReachabilityOrder(reachabilityLayout).forEach { (origIndex, task) ->
+                                                        FlatLocalTaskRow(
+                                                            task = task,
+                                                            containerColor = if (origIndex == 0) highlightColor else normalCardColor,
+                                                            isTopmost = origIndex == 0,
+                                                            onToggle = { toggleLocalTask(task) },
+                                                            onDelete = {
+                                                                TasksRepository.delete(context, task.id)
+                                                                universalLocalResults = universalLocalResults.copy(
+                                                                    taskHits = universalLocalResults.taskHits.filterNot { it.id == task.id },
+                                                                )
+                                                            },
+                                                        )
+                                                    }
+                                                }
+                                            }
+                                        } else {
+                                            UniversalLocalTasksSection(
+                                                tasks = universalLocalResults.taskHits,
+                                                containerColor = normalCardColor,
+                                                onToggleTask = { task -> toggleLocalTask(task) },
+                                                onDeleteTask = { task ->
+                                                    TasksRepository.delete(context, task.id)
+                                                    universalLocalResults = universalLocalResults.copy(
+                                                        taskHits = universalLocalResults.taskHits.filterNot { it.id == task.id },
+                                                    )
+                                                },
+                                                modifier = Modifier.fillMaxWidth().animateItem(),
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+
+                            SearchSectionKind.LOCAL_MEMORIES -> {
+                                if (activeScope == null && universalLocalResults.memoryHits.isNotEmpty()) {
+                                    item(key = "local_fts_memories_section") {
+                                        if (topTarget == TopSearchTarget.LOCAL_MEMORY) {
+                                            Column(
+                                                modifier = Modifier.fillMaxWidth().animateItem(),
+                                                verticalArrangement = Arrangement.spacedBy(8.dp),
+                                            ) {
+                                                SearchSectionHeader("Memories")
+                                                RoundedCardContainer {
+                                                    universalLocalResults.memoryHits.withIndex().toList().inReachabilityOrder(reachabilityLayout).forEach { (origIndex, mem) ->
+                                                        FlatLocalMemoryRow(
+                                                            memory = mem,
+                                                            containerColor = if (origIndex == 0) highlightColor else normalCardColor,
+                                                            isTopmost = origIndex == 0,
+                                                            onCopy = {
+                                                                copyPlainText(mem.key, mem.value, "Copied ${mem.key}")
+                                                                assistantFeedback = AssistantFeedback(true, "Copied \"${mem.key}\"")
+                                                            },
+                                                            onForget = {
+                                                                AssistantMemoryRepository.forget(context, mem.key)
+                                                                universalLocalResults = universalLocalResults.copy(
+                                                                    memoryHits = universalLocalResults.memoryHits.filterNot { it.key == mem.key },
+                                                                )
+                                                                assistantFeedback = AssistantFeedback(true, "Forgot \"${mem.key}\"")
+                                                            },
+                                                        )
+                                                    }
+                                                }
+                                            }
+                                        } else {
+                                            UniversalLocalMemoriesSection(
+                                                memories = universalLocalResults.memoryHits,
+                                                containerColor = normalCardColor,
+                                                onCopyMemory = { mem ->
+                                                    copyPlainText(mem.key, mem.value, "Copied ${mem.key}")
+                                                    assistantFeedback = AssistantFeedback(true, "Copied \"${mem.key}\"")
+                                                },
+                                                onForgetMemory = { mem ->
+                                                    AssistantMemoryRepository.forget(context, mem.key)
+                                                    universalLocalResults = universalLocalResults.copy(
+                                                        memoryHits = universalLocalResults.memoryHits.filterNot { it.key == mem.key },
+                                                    )
+                                                    assistantFeedback = AssistantFeedback(true, "Forgot \"${mem.key}\"")
+                                                },
+                                                modifier = Modifier.fillMaxWidth().animateItem(),
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+
+                            SearchSectionKind.LOCAL_CLIPBOARD -> {
+                                if (activeScope == null && universalLocalResults.clipboardHits.isNotEmpty()) {
+                                    item(key = "local_fts_clipboard_section") {
+                                        if (topTarget == TopSearchTarget.LOCAL_CLIPBOARD) {
+                                            Column(
+                                                modifier = Modifier.fillMaxWidth().animateItem(),
+                                                verticalArrangement = Arrangement.spacedBy(8.dp),
+                                            ) {
+                                                SearchSectionHeader("Clipboard")
+                                                RoundedCardContainer {
+                                                    universalLocalResults.clipboardHits.withIndex().toList().inReachabilityOrder(reachabilityLayout).forEach { (origIndex, entry) ->
+                                                        FlatLocalClipboardRow(
+                                                            entry = entry,
+                                                            containerColor = if (origIndex == 0) highlightColor else normalCardColor,
+                                                            isTopmost = origIndex == 0,
+                                                            onCopy = {
+                                                                ClipboardHistoryManager.copyEntry(context, entry)
+                                                                Toast.makeText(context, "Copied from clipboard history", Toast.LENGTH_SHORT).show()
+                                                                onFinish()
+                                                            },
+                                                            onTogglePin = {
+                                                                ClipboardHistoryManager.togglePin(context, entry.id)
+                                                                universalLocalResults = universalLocalResults.copy(
+                                                                    clipboardHits = universalLocalResults.clipboardHits.map {
+                                                                        if (it.id == entry.id) it.copy(pinned = !it.pinned) else it
+                                                                    },
+                                                                )
+                                                            },
+                                                        )
+                                                    }
+                                                }
+                                            }
+                                        } else {
+                                            UniversalLocalClipboardSection(
+                                                entries = universalLocalResults.clipboardHits,
+                                                containerColor = normalCardColor,
+                                                onCopyEntry = { entry ->
+                                                    ClipboardHistoryManager.copyEntry(context, entry)
+                                                    Toast.makeText(context, "Copied from clipboard history", Toast.LENGTH_SHORT).show()
+                                                    onFinish()
+                                                },
+                                                onTogglePin = { entry ->
+                                                    ClipboardHistoryManager.togglePin(context, entry.id)
+                                                    universalLocalResults = universalLocalResults.copy(
+                                                        clipboardHits = universalLocalResults.clipboardHits.map {
+                                                            if (it.id == entry.id) it.copy(pinned = !it.pinned) else it
+                                                        },
+                                                    )
+                                                },
+                                                modifier = Modifier.fillMaxWidth().animateItem(),
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+
+                            SearchSectionKind.SYSTEM_SETTINGS -> {
+                                if (isSettingsEnabled && systemSettingResults.isNotEmpty()) {
+                                    item(key = "system_settings_section") {
+                                        val orderedSystemSettings = systemSettingResults.take(maxResults).withIndex().toList().inReachabilityOrder(reachabilityLayout)
+                                        Column(
+                                            modifier = Modifier.fillMaxWidth().animateItem(),
+                                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                                        ) {
+                                            SearchSectionHeader(stringResource(R.string.pixel_search_section_system_settings))
+                                            orderedSystemSettings.forEach { (origIndex, setting) ->
+                                                val isTopmost = origIndex == 0 && topTarget == TopSearchTarget.SYSTEM_SETTING
+                                                val cardColor = if (isTopmost) highlightColor else normalCardColor
+                                                val control = setting.control
+                                                Box(modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp))) {
+                                                    if (control != null) {
+                                                        InteractiveSearchSettingCard(
+                                                            id = setting.id,
+                                                            title = setting.title,
+                                                            subtitle = setting.subtitle,
+                                                            iconRes = setting.iconRes,
+                                                            control = control,
+                                                            containerColor = cardColor,
+                                                            refreshNonce = settingsRefreshNonce,
+                                                            onSettingChanged = {
+                                                                SearchUsageTracker.record(
+                                                                    context,
+                                                                    SearchUsageTracker.suggestionKey("syssetting", setting.id),
+                                                                )
+                                                                settingsRefreshNonce++
+                                                            },
+                                                            onOpenFallback = { intent ->
+                                                                keyboardController?.hide()
+                                                                runCatching { context.startActivity(intent) }
+                                                                onFinish()
+                                                            },
+                                                        )
+                                                    } else {
+                                                        FeatureCard(
+                                                            title = setting.title,
+                                                            isEnabled = true,
+                                                            onToggle = {},
+                                                            onClick = {
+                                                                HapticUtil.performVirtualKeyHaptic(view)
+                                                                SearchUsageTracker.record(
+                                                                    context,
+                                                                    SearchUsageTracker.suggestionKey("syssetting", setting.id),
+                                                                )
+                                                                runCatching { context.startActivity(setting.intent) }
+                                                                onFinish()
+                                                            },
+                                                            containerColor = cardColor,
+                                                            iconRes = setting.iconRes,
+                                                            showToggle = false,
+                                                            hasMoreSettings = false,
+                                                            description = setting.subtitle,
+                                                        )
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+
+                            SearchSectionKind.KOMOREBI_SETTINGS -> {
+                                if (isSettingsEnabled && settingResults.isNotEmpty()) {
+                                    item(key = "komorebi_settings_section") {
+                                        val orderedInternalSettings = settingResults.take(maxResults).withIndex().toList().inReachabilityOrder(reachabilityLayout)
+                                        Column(
+                                            modifier = Modifier.fillMaxWidth().animateItem(),
+                                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                                        ) {
+                                            SearchSectionHeader(stringResource(R.string.app_name))
+                                            orderedInternalSettings.forEach { (origIndex, item) ->
+                                                val isTopmost = origIndex == 0 && topTarget == TopSearchTarget.KOMOREBI_SETTING
+                                                val cardColor = if (isTopmost) highlightColor else normalCardColor
+                                                val setting = item.searchableItem
+                                                val control = setting.control
+                                                Box(modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp))) {
+                                                    if (control != null) {
+                                                        InteractiveSearchSettingCard(
+                                                            id = "${setting.featureKey}:${setting.targetSettingHighlightKey ?: setting.title}",
+                                                            title = setting.title,
+                                                            subtitle = setting.description,
+                                                            iconRes = setting.icon ?: R.drawable.rounded_settings_24,
+                                                            control = control,
+                                                            containerColor = cardColor,
+                                                            refreshNonce = settingsRefreshNonce,
+                                                            onSettingChanged = {
+                                                                SearchUsageTracker.record(
+                                                                    context,
+                                                                    SearchUsageTracker.settingKey(setting.featureKey, setting.title),
+                                                                )
+                                                                settingsRefreshNonce++
+                                                            },
+                                                            onOpenFallback = { intent ->
+                                                                keyboardController?.hide()
+                                                                runCatching { context.startActivity(intent) }
+                                                                onFinish()
+                                                            },
+                                                        )
+                                                    } else {
+                                                        FeatureCard(
+                                                            title = setting.title,
+                                                            isEnabled = true,
+                                                            onToggle = {},
+                                                            onClick = {
+                                                                HapticUtil.performVirtualKeyHaptic(view)
+                                                                openKomorebiSetting(setting)
+                                                            },
+                                                            containerColor = cardColor,
+                                                            iconRes = setting.icon ?: R.drawable.rounded_settings_24,
+                                                            showToggle = false,
+                                                            hasMoreSettings = true,
+                                                            description = setting.description,
+                                                            isBeta = setting.isBeta,
+                                                            isLegacy = setting.isLegacy,
+                                                            isUnsupported = setting.isUnsupported,
+                                                            descriptionOverride =
+                                                                if (setting.parentFeature != null) {
+                                                                    "${setting.parentFeature} > ${setting.description}"
+                                                                } else {
+                                                                    setting.description
+                                                                },
+                                                        )
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+
+                            SearchSectionKind.SHORTCUTS -> {
+                                if ((activeScope == null || activeScope?.kind == SearchProviderKind.APP_INTENT) &&
+                                    isShortcutsEnabled &&
+                                    shortcutResults.isNotEmpty()
+                                ) {
+                                    item(key = "shortcuts_section") {
+                                        Column(
+                                            modifier = Modifier.fillMaxWidth().animateItem(),
+                                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                                        ) {
+                                            SearchSectionHeader(stringResource(R.string.pixel_search_section_shortcuts))
+                                            RoundedCardContainer {
+                                                shortcutResults.take(maxResults).withIndex().toList().inReachabilityOrder(reachabilityLayout).forEach { (origIndex, shortcut) ->
+                                                    val isTopmost = origIndex == 0 && topTarget == TopSearchTarget.SHORTCUT
+                                                    FeatureCard(
+                                                        title = shortcut.shortLabel,
+                                                        isEnabled = true,
+                                                        onToggle = {},
+                                                        onClick = {
+                                                            HapticUtil.performVirtualKeyHaptic(view)
+                                                            SearchUsageTracker.record(context, SearchUsageTracker.suggestionKey("shortcut", shortcut.id))
+                                                            SearchProviderDiscovery.launchShortcut(context, shortcut)
+                                                            onFinish()
+                                                        },
+                                                        containerColor = if (isTopmost) highlightColor else normalCardColor,
+                                                        iconRes = shortcut.fallbackIconRes,
+                                                        iconPainter = shortcut.icon?.let { remember(it) { BitmapPainter(it) } },
+                                                        hasIconBackground = shortcut.icon == null,
+                                                        showToggle = false,
+                                                        hasMoreSettings = false,
+                                                        description = if (shortcut.fromShizuku) "${shortcut.appName} • Shizuku" else shortcut.appName,
+                                                    )
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+
+                            SearchSectionKind.APP_FUNCTIONS -> {
+                                if (activeScope == null && appFunctions.isNotEmpty()) {
+                                    item(key = "app_functions_section") {
+                                        Column(
+                                            modifier = Modifier.fillMaxWidth().animateItem(),
+                                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                                        ) {
+                                            SearchSectionHeader("App Functions")
+                                            RoundedCardContainer {
+                                                appFunctions.take(maxResults).withIndex().toList().inReachabilityOrder(reachabilityLayout).forEach { (origIndex, fn) ->
+                                                    val isTopmost = origIndex == 0 && topTarget == TopSearchTarget.APP_FUNCTION
+                                                    FeatureCard(
+                                                        title = fn.functionLabel,
+                                                        description = "${fn.appName} • App Function",
+                                                        isEnabled = true,
+                                                        onToggle = {},
+                                                        onClick = {
+                                                            HapticUtil.performVirtualKeyHaptic(view)
+                                                            fn.launchIntent?.let {
+                                                                it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                                                runCatching { context.startActivity(it) }
+                                                            }
+                                                            onFinish()
+                                                        },
+                                                        containerColor = if (isTopmost) highlightColor else normalCardColor,
+                                                        iconRes = R.drawable.rounded_extension_24,
+                                                        iconPainter = fn.icon?.let { remember(it) { BitmapPainter(it) } },
+                                                        hasIconBackground = fn.icon == null,
+                                                        showToggle = false,
+                                                        hasMoreSettings = false,
+                                                    )
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+
+                            SearchSectionKind.MATCHING_PROVIDERS -> {
+                                if (activeScope == null && matchingProviders.isNotEmpty()) {
+                                    item(key = "matching_providers_section") {
+                                        Column(
+                                            modifier = Modifier.fillMaxWidth().animateItem(),
+                                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                                        ) {
+                                            SearchSectionHeader("Search Providers & App Links")
+                                            RoundedCardContainer {
+                                                matchingProviders.withIndex().toList().inReachabilityOrder(reachabilityLayout).forEach { (origIndex, provider) ->
+                                                    val isTopmost = origIndex == 0 && topTarget == TopSearchTarget.MATCHING_PROVIDER
+                                                    RaycastCommandRow(
+                                                        title = provider.title,
+                                                        subtitle = provider.subtitle.ifBlank { "Search in ${provider.title}" },
+                                                        badge = provider.category,
+                                                        iconRes = provider.iconRes,
+                                                        iconBitmap = provider.appIcon,
+                                                        containerColor = if (isTopmost) highlightColor else normalCardColor,
+                                                        onClick = {
+                                                            HapticUtil.performVirtualKeyHaptic(view)
+                                                            enterScope(provider)
+                                                        },
+                                                    )
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+
+                            SearchSectionKind.WEB_SEARCH -> {
+                                val showWebSection =
+                                    (activeScope?.kind == SearchProviderKind.WEB) ||
+                                        (activeScope == null && isWebEnabled && settledQuery.isNotBlank())
+                                if (showWebSection) {
+                                    val isTopmost = topTarget == TopSearchTarget.WEB_SEARCH
+                                    item(key = "web_section") {
+                                        val trimmedWebQuery = settledQuery.trim()
+                                        val isUrl = remember(trimmedWebQuery) {
+                                            trimmedWebQuery.isNotEmpty() && isLikelyUrl(trimmedWebQuery)
+                                        }
+                                        val actionTitle = when {
+                                            trimmedWebQuery.isEmpty() -> "Search the web with $searchEngine"
+                                            isUrl -> stringResource(R.string.pixel_search_open_url_action, trimmedWebQuery)
+                                            else -> stringResource(R.string.pixel_search_web_search_action, trimmedWebQuery)
+                                        }
+                                        val actionDescription = if (trimmedWebQuery.isEmpty()) {
+                                            "Type a search query or URL and press search"
+                                        } else {
+                                            null
+                                        }
+                                        val webIcon = if (isUrl) R.drawable.rounded_link_24 else R.drawable.rounded_language_24
+
+                                        Column(
+                                            modifier = Modifier.fillMaxWidth().animateItem(),
+                                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                                        ) {
+                                            SearchSectionHeader(stringResource(R.string.pixel_search_section_web))
+                                            RoundedCardContainer {
+                                                FeatureCard(
+                                                    title = actionTitle,
+                                                    description = actionDescription,
+                                                    isEnabled = true,
+                                                    onToggle = {},
+                                                    onClick = {
+                                                        HapticUtil.performVirtualKeyHaptic(view)
+                                                        if (trimmedWebQuery.isNotEmpty()) {
+                                                            launchWebSearch(context, trimmedWebQuery, isBubblesWebEnabled, searchEngine)
+                                                            onFinish()
+                                                        } else {
+                                                            runCatching { focusRequester.requestFocus() }
+                                                            keyboardController?.show()
+                                                        }
+                                                    },
+                                                    containerColor = if (isTopmost) highlightColor else normalCardColor,
+                                                    iconRes = webIcon,
+                                                    hasIconBackground = false,
+                                                    iconTint = MaterialTheme.colorScheme.primary,
+                                                    showToggle = false,
+                                                    hasMoreSettings = false,
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
                             }
                         }
                     }
@@ -5985,6 +7174,463 @@ private fun RaycastCommandRow(
                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
                     )
                 }
+            }
+        }
+    }
+}
+
+@Composable
+private fun FlatResultSourceChip(
+    label: String,
+    isTopmost: Boolean = false,
+) {
+    Surface(
+        shape = CircleShape,
+        color = if (isTopmost) {
+            MaterialTheme.colorScheme.primary.copy(alpha = 0.16f)
+        } else {
+            MaterialTheme.colorScheme.surfaceContainerHighest
+        },
+        contentColor = if (isTopmost) {
+            MaterialTheme.colorScheme.primary
+        } else {
+            MaterialTheme.colorScheme.onSurfaceVariant
+        },
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall,
+            fontWeight = FontWeight.SemiBold,
+            maxLines = 1,
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+        )
+    }
+}
+
+@Composable
+private fun FlatSearchResultRow(
+    title: String,
+    subtitle: String,
+    sourceChip: String,
+    iconRes: Int,
+    containerColor: Color,
+    isTopmost: Boolean = false,
+    onClick: () -> Unit,
+    iconBitmap: ImageBitmap? = null,
+    photoUri: String? = null,
+    initialsFallback: String? = null,
+    mediaThumbnailUri: Uri? = null,
+    onLongClick: (() -> Unit)? = null,
+    trailingAction: (@Composable () -> Unit)? = null,
+    modifier: Modifier = Modifier,
+) {
+    Surface(
+        shape = RoundedCornerShape(18.dp),
+        color = containerColor,
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(18.dp))
+            .combinedClickable(
+                onClick = onClick,
+                onLongClick = onLongClick,
+            ),
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(start = 14.dp, end = if (trailingAction != null) 6.dp else 14.dp, top = 10.dp, bottom = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            when {
+                mediaThumbnailUri != null -> {
+                    AsyncImage(
+                        model = mediaThumbnailUri,
+                        contentDescription = title,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier
+                            .size(38.dp)
+                            .clip(RoundedCornerShape(10.dp)),
+                    )
+                }
+                !photoUri.isNullOrBlank() -> {
+                    AsyncImage(
+                        model = photoUri,
+                        contentDescription = title,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier
+                            .size(38.dp)
+                            .clip(CircleShape),
+                    )
+                }
+                iconBitmap != null -> {
+                    Image(
+                        painter = remember(iconBitmap) { BitmapPainter(iconBitmap) },
+                        contentDescription = null,
+                        modifier = Modifier
+                            .size(38.dp)
+                            .clip(RoundedCornerShape(10.dp)),
+                        contentScale = ContentScale.Crop,
+                    )
+                }
+                !initialsFallback.isNullOrBlank() -> {
+                    Box(
+                        modifier = Modifier
+                            .size(38.dp)
+                            .clip(CircleShape)
+                            .background(ColorUtil.getPastelColorFor(title)),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            text = initialsFallback,
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = ColorUtil.getVibrantColorFor(title),
+                        )
+                    }
+                }
+                else -> {
+                    Box(
+                        modifier = Modifier
+                            .size(38.dp)
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(MaterialTheme.colorScheme.secondaryContainer),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            painter = painterResource(iconRes),
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                            modifier = Modifier.size(20.dp),
+                        )
+                    }
+                }
+            }
+
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Text(
+                        text = title,
+                        style = MaterialTheme.typography.bodyLarge,
+                        fontWeight = FontWeight.Medium,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false),
+                    )
+                    if (sourceChip.isNotBlank()) {
+                        FlatResultSourceChip(
+                            label = sourceChip,
+                            isTopmost = isTopmost,
+                        )
+                    }
+                }
+                if (subtitle.isNotBlank()) {
+                    Text(
+                        text = subtitle,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+
+            if (trailingAction != null) {
+                trailingAction()
+            }
+        }
+    }
+}
+
+@Composable
+private fun FlatLocalTaskRow(
+    task: com.aislingheart.komorebi.assistant.AssistantTask,
+    containerColor: Color,
+    isTopmost: Boolean,
+    onToggle: () -> Unit,
+    onDelete: () -> Unit,
+) {
+    val view = LocalView.current
+    val nowMs = remember(task.id, task.dueAt) { System.currentTimeMillis() }
+    val dueLabel = remember(task.id, task.dueAt, nowMs) {
+        UniversalLocalSearch.formatDueLabel(task.dueAt, nowMs)
+    }
+    val isOverdue = !task.done && task.dueAt != null && task.dueAt > 0L && task.dueAt < nowMs
+    val subtitleText = when {
+        dueLabel != null -> dueLabel
+        task.done -> "Completed"
+        else -> ""
+    }
+
+    Surface(
+        onClick = {
+            HapticUtil.performConfirmHaptic(view)
+            onToggle()
+        },
+        color = containerColor,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(start = 6.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            Checkbox(
+                checked = task.done,
+                onCheckedChange = {
+                    HapticUtil.performConfirmHaptic(view)
+                    onToggle()
+                },
+                colors = CheckboxDefaults.colors(
+                    checkedColor = MaterialTheme.colorScheme.primary,
+                    uncheckedColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                    checkmarkColor = MaterialTheme.colorScheme.onPrimary,
+                ),
+            )
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                Text(
+                    text = task.title,
+                    style = MaterialTheme.typography.bodyLarge,
+                    fontWeight = FontWeight.Medium,
+                    color = if (task.done) {
+                        MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.72f)
+                    } else {
+                        MaterialTheme.colorScheme.onSurface
+                    },
+                    textDecoration = if (task.done) TextDecoration.LineThrough else TextDecoration.None,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                if (subtitleText.isNotBlank()) {
+                    Text(
+                        text = subtitleText,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = if (isOverdue) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+            FlatResultSourceChip(label = "Task", isTopmost = isTopmost)
+            IconButton(
+                onClick = {
+                    HapticUtil.performVirtualKeyHaptic(view)
+                    onDelete()
+                },
+                modifier = Modifier.size(34.dp),
+            ) {
+                Icon(
+                    painter = painterResource(id = R.drawable.rounded_delete_24),
+                    contentDescription = "Delete task",
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(18.dp),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun FlatLocalMemoryRow(
+    memory: com.aislingheart.komorebi.assistant.MemoryEntry,
+    containerColor: Color,
+    isTopmost: Boolean,
+    onCopy: () -> Unit,
+    onForget: () -> Unit,
+) {
+    val view = LocalView.current
+    val isSensitive = remember(memory.key) {
+        UniversalLocalSearch.isSensitiveMemoryKey(memory.key)
+    }
+    var revealed by remember(memory.key, memory.updatedAt) { mutableStateOf(false) }
+    val preview = remember(memory.key, memory.value, revealed) {
+        UniversalLocalSearch.formatMemoryPreview(memory.key, memory.value, revealed)
+    }
+
+    Surface(
+        onClick = {
+            HapticUtil.performConfirmHaptic(view)
+            onCopy()
+        },
+        color = containerColor,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(start = 14.dp, end = 8.dp, top = 10.dp, bottom = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(36.dp)
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(
+                        if (isSensitive) MaterialTheme.colorScheme.tertiaryContainer
+                        else MaterialTheme.colorScheme.secondaryContainer,
+                    ),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    painter = painterResource(
+                        id = if (isSensitive) R.drawable.rounded_lock_24 else R.drawable.rounded_psychology_24,
+                    ),
+                    contentDescription = null,
+                    tint = if (isSensitive) MaterialTheme.colorScheme.onTertiaryContainer
+                    else MaterialTheme.colorScheme.onSecondaryContainer,
+                    modifier = Modifier.size(20.dp),
+                )
+            }
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                Text(
+                    text = memory.key,
+                    style = MaterialTheme.typography.bodyLarge,
+                    fontWeight = FontWeight.Medium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    text = preview,
+                    style = MaterialTheme.typography.bodySmall,
+                    fontFamily = if (isSensitive) FontFamily.Monospace else FontFamily.Default,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            FlatResultSourceChip(label = "Memory", isTopmost = isTopmost)
+            if (isSensitive) {
+                IconButton(
+                    onClick = {
+                        HapticUtil.performUIHaptic(view)
+                        revealed = !revealed
+                    },
+                    modifier = Modifier.size(34.dp),
+                ) {
+                    Icon(
+                        painter = painterResource(
+                            id = if (revealed) R.drawable.rounded_visibility_off_24 else R.drawable.rounded_visibility_24,
+                        ),
+                        contentDescription = if (revealed) "Hide" else "Reveal",
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(18.dp),
+                    )
+                }
+            }
+            IconButton(
+                onClick = {
+                    HapticUtil.performVirtualKeyHaptic(view)
+                    onForget()
+                },
+                modifier = Modifier.size(34.dp),
+            ) {
+                Icon(
+                    painter = painterResource(id = R.drawable.rounded_delete_24),
+                    contentDescription = "Forget memory",
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(18.dp),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun FlatLocalClipboardRow(
+    entry: com.aislingheart.komorebi.launcher.ClipboardEntry,
+    containerColor: Color,
+    isTopmost: Boolean,
+    onCopy: () -> Unit,
+    onTogglePin: () -> Unit,
+) {
+    val view = LocalView.current
+    val preview = remember(entry.id, entry.text) {
+        entry.text.replace("\r\n", " ").replace('\n', ' ').trim()
+    }
+    val iconRes = when (entry.contentType.lowercase()) {
+        "url" -> R.drawable.rounded_link_24
+        "code" -> R.drawable.rounded_code_24
+        "color" -> R.drawable.rounded_palette_24
+        else -> R.drawable.rounded_content_paste_24
+    }
+
+    Surface(
+        onClick = {
+            HapticUtil.performConfirmHaptic(view)
+            onCopy()
+        },
+        color = containerColor,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(start = 14.dp, end = 8.dp, top = 10.dp, bottom = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(36.dp)
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(
+                        if (entry.pinned) MaterialTheme.colorScheme.primaryContainer
+                        else MaterialTheme.colorScheme.secondaryContainer,
+                    ),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    painter = painterResource(id = iconRes),
+                    contentDescription = null,
+                    tint = if (entry.pinned) MaterialTheme.colorScheme.onPrimaryContainer
+                    else MaterialTheme.colorScheme.onSecondaryContainer,
+                    modifier = Modifier.size(20.dp),
+                )
+            }
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                Text(
+                    text = preview,
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.Medium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            FlatResultSourceChip(label = "Clipboard", isTopmost = isTopmost)
+            IconButton(
+                onClick = {
+                    HapticUtil.performVirtualKeyHaptic(view)
+                    onTogglePin()
+                },
+                modifier = Modifier.size(34.dp),
+            ) {
+                Icon(
+                    painter = painterResource(id = R.drawable.rounded_push_pin_24),
+                    contentDescription = if (entry.pinned) "Unpin clip" else "Pin clip",
+                    tint = if (entry.pinned) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(18.dp),
+                )
             }
         }
     }

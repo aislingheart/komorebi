@@ -45,8 +45,6 @@
     <string name="settings_section_flashlight">フラッシュライト</string>
     <string name="flashlight_options_title">フラッシュライトの設定</string>
     <string name="flashlight_options_desc">フェードアウトなどの設定を調整</string>
-    <string name="setting_pitch_black_theme_title">ブラックテーマにする</string>
-    <string name="setting_pitch_black_theme_desc">ダークモードでピュアブラックの背景にします</string>
     <string name="settings_section_haptic">触覚フィードバック</string>
     <string name="button_remap_section_long_press">長押しをリマップ</string>
     <string name="screen_off">画面オフ</string>
@@ -1012,7 +1010,6 @@
         <item>タイムアウト</item>
     </string-array>
     <string name="label_keyboard_always_dark">常にダークテーマ</string>
-    <string name="label_keyboard_pitch_black">ブラックテーマにする</string>
     <string name="label_keyboard_clipboard_enabled">クリップボード履歴</string>
     <string name="label_keyboard_long_press_symbols">長押しして記号を入力</string>
     <string name="label_keyboard_accented_characters">アクセント記号付きの文字</string>

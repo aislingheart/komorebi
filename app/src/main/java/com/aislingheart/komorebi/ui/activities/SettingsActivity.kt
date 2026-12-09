@@ -175,8 +175,7 @@ class SettingsActivity : AppCompatActivity() {
                 viewModel.check(context)
                 true
             }
-            val isPitchBlackThemeEnabled by viewModel.isPitchBlackThemeEnabled
-            KomorebiTheme(pitchBlackTheme = isPitchBlackThemeEnabled) {
+            KomorebiTheme {
                 SettingsContent(
                     viewModel = viewModel,
                     contentPadding = PaddingValues(horizontal = 16.dp),
@@ -778,12 +777,6 @@ fun SettingsContent(
                 )
             }
 
-            IconToggleItem(
-                iconRes = R.drawable.rounded_invert_colors_24,
-                title = stringResource(R.string.setting_pitch_black_theme_title),
-                isChecked = viewModel.isPitchBlackThemeEnabled.value,
-                onCheckedChange = { viewModel.setPitchBlackThemeEnabled(it, context) },
-            )
             val isBlurProblematic = remember { DeviceUtils.isBlurProblematicDevice() }
 
             IconToggleItem(

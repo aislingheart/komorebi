@@ -51,7 +51,7 @@
 
 ### Triggers & Material 3 UI
 - **Open From Anywhere:** Launch as your **Default Assistant** (`ACTION_ASSIST`), via the **Universal Search Gesture** with an **origin-based AGSL wave reveal**, or from the home-screen widget.
-- **Pixel-Inspired Design:** Material 3 Expressive layout with a pitch-black AMOLED theme, optional blur, custom app icons, per-app language, haptics, and full JSON backup/restore.
+- **Pixel-Inspired Design:** Material 3 Expressive layout with dynamic color, optional blur, custom app icons, per-app language, haptics, and full JSON backup/restore.
 
 ## Installation
 

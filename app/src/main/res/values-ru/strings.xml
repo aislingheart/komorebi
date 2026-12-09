@@ -41,8 +41,6 @@
     <string name="settings_section_flashlight">Фонарик</string>
     <string name="flashlight_options_title">Настройки фонарика</string>
     <string name="flashlight_options_desc">Отрегулируйте затухание и другие настройки</string>
-    <string name="setting_pitch_black_theme_title">Темная тема</string>
-    <string name="setting_pitch_black_theme_desc">Использовать чёрный фон в темном режиме</string>
     <string name="settings_section_haptic">Вибрация</string>
     <string name="button_remap_section_long_press">Переназначить долгое нажатие</string>
     <string name="screen_off">Экран выключен</string>
@@ -935,7 +933,6 @@
         <item>тайм-аут</item>
     </string-array>
     <string name="label_keyboard_always_dark">Всегда темная тема</string>
-    <string name="label_keyboard_pitch_black">Чёрная тема</string>
     <string name="label_keyboard_clipboard_enabled">История буфера обмена</string>
     <string name="label_keyboard_long_press_symbols">Длительное нажатие на символы</string>
     <string name="label_keyboard_accented_characters">Символы с ударением</string>

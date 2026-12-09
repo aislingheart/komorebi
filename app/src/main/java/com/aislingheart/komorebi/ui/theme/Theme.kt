@@ -45,7 +45,6 @@ private val LightColorScheme =
 @Composable
 fun KomorebiTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
-    pitchBlackTheme: Boolean = false,
     // Dynamic color is available on Android 12+
     dynamicColor: Boolean = true,
     content: @Composable () -> Unit,
@@ -54,37 +53,10 @@ fun KomorebiTheme(
         when {
             dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> {
                 val context = LocalContext.current
-                val dynamicScheme =
-                    if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
-                if (darkTheme && pitchBlackTheme) {
-                    dynamicScheme.copy(
-                        background = androidx.compose.ui.graphics.Color.Black,
-                        surface = androidx.compose.ui.graphics.Color.Black,
-                        surfaceContainerLowest = androidx.compose.ui.graphics.Color.Black,
-                        surfaceContainerLow = androidx.compose.ui.graphics.Color(0xFF111114),
-                        surfaceContainer = androidx.compose.ui.graphics.Color(0xFF16161A),
-                        surfaceContainerHigh = androidx.compose.ui.graphics.Color(0xFF202025),
-                    )
-                } else {
-                    dynamicScheme
-                }
+                if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
             }
 
-            darkTheme -> {
-                if (pitchBlackTheme) {
-                    DarkColorScheme.copy(
-                        background = androidx.compose.ui.graphics.Color.Black,
-                        surface = androidx.compose.ui.graphics.Color.Black,
-                        surfaceContainerLowest = androidx.compose.ui.graphics.Color.Black,
-                        surfaceContainerLow = androidx.compose.ui.graphics.Color(0xFF111114),
-                        surfaceContainer = androidx.compose.ui.graphics.Color(0xFF16161A),
-                        surfaceContainerHigh = androidx.compose.ui.graphics.Color(0xFF202025),
-                    )
-                } else {
-                    DarkColorScheme
-                }
-            }
-
+            darkTheme -> DarkColorScheme
             else -> LightColorScheme
         }
 
