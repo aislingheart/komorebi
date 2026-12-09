@@ -26,6 +26,117 @@ import kotlin.math.roundToInt
 object DeviceTools {
     private const val GIB = 1024.0 * 1024.0 * 1024.0
 
+    data class DeviceSnapshot(
+        val batteryPercent: Int?,
+        val batteryStatus: String?,
+        val batteryTempC: Double?,
+        val batteryHealth: String?,
+        val ramAvailBytes: Long?,
+        val ramTotalBytes: Long?,
+        val storageAvailBytes: Long?,
+        val storageTotalBytes: Long?,
+        val screenWidthPx: Int?,
+        val screenHeightPx: Int?,
+        val screenDensityDpi: Int?,
+        val deviceName: String,
+        val osVersion: String,
+        val apiLevel: Int,
+        val uptimeLabel: String?,
+        val localIp: String?,
+    )
+
+    fun readSnapshot(context: Context): DeviceSnapshot {
+        val batteryIntent = runCatching {
+            context.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+        }.getOrNull()
+        val level = batteryIntent?.getIntExtra(BatteryManager.EXTRA_LEVEL, -1) ?: -1
+        val scale = batteryIntent?.getIntExtra(BatteryManager.EXTRA_SCALE, -1) ?: -1
+        val batteryPercent = if (level >= 0 && scale > 0) (level * 100 / scale) else null
+        val batteryStatus = batteryIntent?.let {
+            when (it.getIntExtra(BatteryManager.EXTRA_STATUS, -1)) {
+                BatteryManager.BATTERY_STATUS_CHARGING -> "Charging"
+                BatteryManager.BATTERY_STATUS_FULL -> "Full"
+                else -> "Discharging"
+            }
+        }
+        val batteryHealth = batteryIntent?.let {
+            when (it.getIntExtra(BatteryManager.EXTRA_HEALTH, -1)) {
+                BatteryManager.BATTERY_HEALTH_GOOD -> "Good"
+                BatteryManager.BATTERY_HEALTH_OVERHEAT -> "Overheat"
+                BatteryManager.BATTERY_HEALTH_DEAD -> "Dead"
+                BatteryManager.BATTERY_HEALTH_OVER_VOLTAGE -> "Overvoltage"
+                BatteryManager.BATTERY_HEALTH_COLD -> "Cold"
+                else -> "Unknown"
+            }
+        }
+        val tempTenths = batteryIntent?.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, -1) ?: -1
+        val batteryTempC = if (tempTenths >= 0) tempTenths / 10.0 else null
+
+        val memoryInfo = runCatching {
+            ActivityManager.MemoryInfo().also { info ->
+                (context.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager)
+                    ?.getMemoryInfo(info)
+            }
+        }.getOrNull()?.takeIf { it.totalMem > 0 }
+
+        val statFs = runCatching { StatFs(Environment.getDataDirectory().path) }.getOrNull()
+        val storageTotal = statFs?.let { runCatching { it.totalBytes }.getOrDefault(0L) }?.takeIf { it > 0L }
+        val storageAvail = statFs?.let { runCatching { it.availableBytes }.getOrDefault(0L) }?.takeIf { storageTotal != null }
+
+        val metrics = runCatching { context.resources.displayMetrics }.getOrNull()
+
+        val elapsed = runCatching { SystemClock.elapsedRealtime() }.getOrDefault(-1L)
+        val uptimeLabel = if (elapsed >= 0) {
+            val totalMinutes = elapsed / 60_000L
+            val days = totalMinutes / (24L * 60L)
+            val hours = (totalMinutes % (24L * 60L)) / 60L
+            val minutes = totalMinutes % 60L
+            if (days > 0) "${days}d ${hours}h ${minutes}m" else "${hours}h ${minutes}m"
+        } else {
+            null
+        }
+
+        val localIp = runCatching {
+            NetworkInterface.getNetworkInterfaces().asSequence()
+                .filter { interfaceName -> !interfaceName.isLoopback && interfaceName.isUp }
+                .flatMap { interfaceName -> interfaceName.inetAddresses.asSequence() }
+                .filter { candidate ->
+                    !candidate.isLoopbackAddress &&
+                        candidate is java.net.Inet4Address &&
+                        candidate.isSiteLocalAddress
+                }
+                .map { candidate -> candidate.hostAddress }
+                .firstOrNull()
+        }.getOrNull()
+
+        val manufacturer = Build.MANUFACTURER.orEmpty().trim()
+        val model = Build.MODEL.orEmpty().trim()
+        val deviceName = if (model.startsWith(manufacturer, ignoreCase = true)) {
+            model
+        } else {
+            "$manufacturer $model".trim()
+        }
+
+        return DeviceSnapshot(
+            batteryPercent = batteryPercent,
+            batteryStatus = batteryStatus,
+            batteryTempC = batteryTempC,
+            batteryHealth = batteryHealth,
+            ramAvailBytes = memoryInfo?.availMem,
+            ramTotalBytes = memoryInfo?.totalMem,
+            storageAvailBytes = storageAvail,
+            storageTotalBytes = storageTotal,
+            screenWidthPx = metrics?.widthPixels,
+            screenHeightPx = metrics?.heightPixels,
+            screenDensityDpi = metrics?.densityDpi,
+            deviceName = deviceName.ifBlank { "Android Device" },
+            osVersion = "Android ${Build.VERSION.RELEASE}",
+            apiLevel = Build.VERSION.SDK_INT,
+            uptimeLabel = uptimeLabel,
+            localIp = localIp,
+        )
+    }
+
     private const val TIMEOUT_SCHEMA =
         """{"type":"object","properties":{"duration":{"type":"string","description":"Screen timeout such as 30s, 1m, 2m, 5m, 10m, 30m, or never (capped at 1h)"}},"required":["duration"]}"""
 

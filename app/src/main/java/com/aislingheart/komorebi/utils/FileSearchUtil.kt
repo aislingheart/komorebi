@@ -690,7 +690,7 @@ object FileSearchUtil {
             isVideo = entity.isVideo,
             isAudio = entity.isAudio,
             path = entity.path,
-            iconRes = entity.iconRes,
+            iconRes = getIconForMimeType(entity.mimeType, entity.displayName),
         )
 
     suspend fun searchFiles(

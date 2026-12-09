@@ -507,6 +507,7 @@ class MainViewModel : ViewModel() {
         pixelSearchInitialMode.value = settingsRepository.getPixelSearchInitialMode()
         pixelSearchHideInitialResults.value = settingsRepository.isPixelSearchHideInitialResultsEnabled()
         pixelSearchFlatResults.value = settingsRepository.isPixelSearchFlatResultsEnabled()
+        defaultMusicAppPackage.value = settingsRepository.getDefaultMusicAppPackage()
         pixelSearchAssistantEnabled.value = settingsRepository.isPixelSearchAssistantEnabled()
         isFaceUnlockBrightnessEnabled.value = settingsRepository.isFaceUnlockBrightnessEnabled()
     }
@@ -918,6 +919,7 @@ class MainViewModel : ViewModel() {
     val pixelSearchInitialMode = mutableStateOf(SettingsRepository.INITIAL_MODE_RESULTS)
     val pixelSearchHideInitialResults = mutableStateOf(false)
     val pixelSearchFlatResults = mutableStateOf(false)
+    val defaultMusicAppPackage = mutableStateOf("")
     val pixelSearchAssistantEnabled = mutableStateOf(false)
     fun setPixelSearchResultAppsEnabled(enabled: Boolean) {
         pixelSearchResultApps.value = enabled
@@ -992,6 +994,11 @@ class MainViewModel : ViewModel() {
     fun setPixelSearchFlatResultsEnabled(enabled: Boolean) {
         pixelSearchFlatResults.value = enabled
         settingsRepository.setPixelSearchFlatResultsEnabled(enabled)
+    }
+    fun setDefaultMusicAppPackage(packageName: String) {
+        val cleaned = packageName.trim()
+        defaultMusicAppPackage.value = cleaned
+        settingsRepository.setDefaultMusicAppPackage(cleaned)
     }
     fun setPixelSearchAssistantEnabled(enabled: Boolean) {
         pixelSearchAssistantEnabled.value = enabled

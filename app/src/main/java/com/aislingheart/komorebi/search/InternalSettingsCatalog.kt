@@ -491,6 +491,17 @@ object InternalSettingsCatalog {
         )
 
         items += SearchableItem(
+            title = "Default Music App",
+            description = "Choose the preferred music player for 'play <song>' commands",
+            category = searchCat,
+            parentFeature = searchCat,
+            icon = R.drawable.rounded_music_note_24,
+            featureKey = FEATURE_KEY_SEARCH_SETTINGS,
+            targetSettingHighlightKey = SettingsRepository.KEY_DEFAULT_MUSIC_APP_PACKAGE,
+            keywords = listOf("music", "default music", "music app", "player", "youtube music", "spotify", "play"),
+        )
+
+        items += SearchableItem(
             title = "Open Web Search in Bubbles",
             description = "Launch web queries inside an in-app browser sheet",
             category = searchCat,

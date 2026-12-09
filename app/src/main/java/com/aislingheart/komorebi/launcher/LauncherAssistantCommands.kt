@@ -12,12 +12,23 @@ import com.aislingheart.komorebi.assistant.tools.AssistantTimeParser
 import com.aislingheart.komorebi.assistant.tools.MediaSessionTool
 import com.aislingheart.komorebi.domain.model.PixelSearchResultItem
 import com.aislingheart.komorebi.search.SearchIndex
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.net.URLEncoder
 import java.time.LocalTime
 import java.util.Locale
 import kotlin.math.roundToLong
 
 object LauncherAssistantCommands {
+
+    private val asyncActionScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+    @Volatile
+    private var activePlayJob: Job? = null
 
     fun match(context: Context, query: String): List<BuiltInLauncherAction> {
         val trimmed = query.trim()
@@ -399,19 +410,38 @@ object LauncherAssistantCommands {
         val media = match.groupValues[1].trim()
         if (media.isBlank() || media.equals("store", ignoreCase = true)) return null
         val parsed = MediaSessionTool.parseMediaPlayQuery(media)
-        val subtitle = if (parsed.requestedAppLabel != null) {
-            "Plays immediately in ${parsed.requestedAppLabel}"
+        val effectiveAppLabel = parsed.requestedAppLabel ?: MediaSessionTool.getPreferredMusicAppLabel(context)
+        val subtitle = if (effectiveAppLabel != null) {
+            "Plays immediately in $effectiveAppLabel"
         } else {
             "Plays immediately in your music app"
         }
+        val displayLabel = buildString {
+            append(parsed.title.ifBlank { media })
+            if (!parsed.artist.isNullOrBlank() && !parsed.artist.equals(parsed.title, ignoreCase = true)) {
+                append(" by ")
+                append(parsed.artist)
+            }
+        }
         return action(
             id = "assistant_play_${media.hashCode()}",
-            title = "Play $media",
+            title = "Play $displayLabel",
             subtitle = subtitle,
             badge = "Media",
             iconRes = R.drawable.rounded_play_arrow_24,
+            closesSearch = false,
         ) { ctx ->
-            MediaSessionTool.playQueryDirectly(ctx, media)
+            activePlayJob?.cancel()
+            activePlayJob = asyncActionScope.launch {
+                val result = MediaSessionTool.playQueryDirectly(ctx, media)
+                withContext(Dispatchers.Main) {
+                    if (result.success) {
+                        (ctx as? android.app.Activity)?.finish()
+                    } else if (result.message.isNotBlank()) {
+                        android.widget.Toast.makeText(ctx, result.message, android.widget.Toast.LENGTH_SHORT).show()
+                    }
+                }
+            }
         }
     }
 
@@ -500,6 +530,7 @@ object LauncherAssistantCommands {
         subtitle: String,
         badge: String,
         iconRes: Int,
+        closesSearch: Boolean = true,
         onExecute: (Context) -> Unit,
     ): BuiltInLauncherAction = BuiltInLauncherAction(
         id = id,
@@ -509,7 +540,7 @@ object LauncherAssistantCommands {
         iconRes = iconRes,
         keywords = emptyList(),
         opensModal = null,
-        closesSearch = true,
+        closesSearch = closesSearch,
         onExecute = { ctx -> runCatching { onExecute(ctx) } },
     )
 

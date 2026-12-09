@@ -683,6 +683,30 @@ fun PixelSearchbarSettingsUI(
                 },
             )
 
+            val defaultMusicPkg = viewModel.defaultMusicAppPackage.value
+            val musicAppOptions = remember(context) {
+                com.aislingheart.komorebi.assistant.tools.MediaSessionTool.getInstalledMusicAppOptions(context)
+            }
+            val selectedMusicAppLabel = musicAppOptions
+                .firstOrNull { it.packageName == defaultMusicPkg }
+                ?.label ?: "Auto"
+            ConfigPickerItem(
+                iconRes = R.drawable.rounded_music_note_24,
+                title = "Default music app",
+                description = "Preferred app for 'play <song>' commands (override anytime with 'on <app>')",
+                selectedValue = selectedMusicAppLabel,
+            ) {
+                musicAppOptions.forEach { option ->
+                    SegmentedDropdownMenuItem(
+                        text = { Text(option.label) },
+                        onClick = {
+                            HapticUtil.performVirtualKeyHaptic(view)
+                            viewModel.setDefaultMusicAppPackage(option.packageName)
+                        },
+                    )
+                }
+            }
+
             val resultLimitOptions = remember { listOf("3", "5", "8", "10", "15", "20", "All") }
             ConfigPickerItem(
                 iconRes = R.drawable.rounded_view_headline_24,

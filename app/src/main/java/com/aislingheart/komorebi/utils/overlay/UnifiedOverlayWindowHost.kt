@@ -26,6 +26,10 @@ import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.view.WindowManager
+import android.view.WindowMetrics
+import androidx.annotation.RequiresApi
+import java.util.concurrent.Executor
+import java.util.function.Consumer
 import androidx.activity.OnBackPressedDispatcher
 import androidx.activity.OnBackPressedDispatcherOwner
 import androidx.activity.result.ActivityResult
@@ -144,7 +148,8 @@ class UnifiedOverlayWindowHost(
             }
             val themed = ContextThemeWrapper(windowContext ?: base, R.style.Theme_Komorebi)
             val hostWindowManager = base.getSystemService(WindowManager::class.java)
-            return OverlayContext(themed, windowType, hostWindowManager)
+            val metricsWindowManager = windowContext?.getSystemService(WindowManager::class.java) ?: hostWindowManager
+            return OverlayContext(themed, windowType, hostWindowManager, metricsWindowManager)
         }
 
         fun buildFullScreenParams(
@@ -190,11 +195,13 @@ class UnifiedOverlayWindowHost(
         base: Context,
         private val windowType: Int,
         hostWindowManager: WindowManager? = null,
+        metricsWindowManager: WindowManager? = null,
     ) : ContextWrapper(base) {
         private val overlayWindowManager =
             OverlayWindowManager(
-                hostWindowManager ?: base.getSystemService(WindowManager::class.java),
-                windowType,
+                delegate = hostWindowManager ?: base.getSystemService(WindowManager::class.java),
+                metricsDelegate = metricsWindowManager ?: hostWindowManager ?: base.getSystemService(WindowManager::class.java),
+                windowType = windowType,
             )
 
         override fun getSystemService(name: String): Any? =
@@ -230,6 +237,7 @@ class UnifiedOverlayWindowHost(
 
     private class OverlayWindowManager(
         private val delegate: WindowManager,
+        private val metricsDelegate: WindowManager,
         private val windowType: Int,
     ) : WindowManager by delegate {
         override fun addView(view: View, params: ViewGroup.LayoutParams) {
@@ -244,6 +252,33 @@ class UnifiedOverlayWindowHost(
                 params.type = windowType
             }
             delegate.updateViewLayout(view, params)
+        }
+
+        @RequiresApi(Build.VERSION_CODES.R)
+        override fun getCurrentWindowMetrics(): WindowMetrics =
+            metricsDelegate.currentWindowMetrics
+
+        @RequiresApi(Build.VERSION_CODES.R)
+        override fun getMaximumWindowMetrics(): WindowMetrics =
+            metricsDelegate.maximumWindowMetrics
+
+        @RequiresApi(Build.VERSION_CODES.S)
+        override fun isCrossWindowBlurEnabled(): Boolean =
+            delegate.isCrossWindowBlurEnabled
+
+        @RequiresApi(Build.VERSION_CODES.S)
+        override fun addCrossWindowBlurEnabledListener(listener: Consumer<Boolean>) {
+            delegate.addCrossWindowBlurEnabledListener(listener)
+        }
+
+        @RequiresApi(Build.VERSION_CODES.S)
+        override fun addCrossWindowBlurEnabledListener(executor: Executor, listener: Consumer<Boolean>) {
+            delegate.addCrossWindowBlurEnabledListener(executor, listener)
+        }
+
+        @RequiresApi(Build.VERSION_CODES.S)
+        override fun removeCrossWindowBlurEnabledListener(listener: Consumer<Boolean>) {
+            delegate.removeCrossWindowBlurEnabledListener(listener)
         }
     }
 

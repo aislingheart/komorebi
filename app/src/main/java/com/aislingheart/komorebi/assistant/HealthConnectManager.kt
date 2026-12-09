@@ -158,6 +158,39 @@ object HealthConnectManager {
         return false
     }
 
+    @Volatile
+    private var cachedSnapshot: HealthSnapshot? = null
+
+    @Volatile
+    private var cachedSnapshotAtMs: Long = 0L
+
+    fun peekCachedSnapshot(maxAgeMs: Long = 60_000L): HealthSnapshot? {
+        val snap = cachedSnapshot ?: return null
+        if (snap.missingPermissions || snap.backgroundReadBlocked) return null
+        return if (System.currentTimeMillis() - cachedSnapshotAtMs <= maxAgeMs) snap else null
+    }
+
+    suspend fun readSnapshotCached(
+        context: Context,
+        forceRefresh: Boolean = false,
+        maxAgeMs: Long = 60_000L,
+    ): Result<HealthSnapshot> {
+        if (!forceRefresh) {
+            peekCachedSnapshot(maxAgeMs)?.let { return Result.success(it) }
+        }
+        val result = readSnapshot(context)
+        result.getOrNull()?.let { snap ->
+            if (!snap.missingPermissions && !snap.backgroundReadBlocked) {
+                cachedSnapshot = snap
+                cachedSnapshotAtMs = System.currentTimeMillis()
+            } else {
+                cachedSnapshot = null
+                cachedSnapshotAtMs = 0L
+            }
+        }
+        return result
+    }
+
     suspend fun readSnapshot(context: Context): Result<HealthSnapshot> = runCatching {
         val avail = availability(context)
         if (avail != "available") {

@@ -2,6 +2,7 @@ package com.aislingheart.komorebi
 
 import android.provider.MediaStore
 import com.aislingheart.komorebi.assistant.tools.MediaSessionTool
+import com.aislingheart.komorebi.assistant.tools.YouTubeMusicTarget
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -118,6 +119,23 @@ class MediaPlayQueryTest {
     }
 
     @Test
+    fun stripsSurroundingQuotesFromSongAndArtistQueries() {
+        val quotedSong = MediaSessionTool.parseMediaPlayQuery("\"Bohemian Rhapsody\"")
+        assertEquals("Bohemian Rhapsody", quotedSong.title)
+        assertEquals("Bohemian Rhapsody", quotedSong.query)
+
+        val quotedWithApp = MediaSessionTool.parseMediaPlayQuery("\"Blinding Lights\" by \"The Weeknd\" on Spotify")
+        assertEquals("Blinding Lights", quotedWithApp.title)
+        assertEquals("The Weeknd", quotedWithApp.artist)
+        assertEquals("Blinding Lights The Weeknd", quotedWithApp.query)
+        assertEquals("com.spotify.music", quotedWithApp.requestedAppPackage)
+
+        val curlyQuoted = MediaSessionTool.parseMediaPlayQuery("\u201CNights\u201D on YouTube Music")
+        assertEquals("Nights", curlyQuoted.title)
+        assertEquals("com.google.android.apps.youtube.music", curlyQuoted.requestedAppPackage)
+    }
+
+    @Test
     fun handlesBlankAndWhitespaceQueriesSafely() {
         val empty = MediaSessionTool.parseMediaPlayQuery("")
         assertEquals("", empty.rawQuery)
@@ -153,7 +171,31 @@ class MediaPlayQueryTest {
             ),
         )
 
-        // 2. Active controller wins when no specific app requested
+        // 2. User-configured preferred music app wins over active session and default list
+        assertEquals(
+            "com.spotify.music",
+            MediaSessionTool.selectTargetMediaPackage(
+                resolvedPackages = resolved,
+                requestedAppPackage = null,
+                preferredAppPackage = "com.spotify.music",
+                activeControllerPackages = listOf("com.google.android.apps.youtube.music"),
+                selfPackageName = "com.aislingheart.komorebi",
+            ),
+        )
+
+        // Explicit 'on <app>' in query still overrides the preferred music app setting
+        assertEquals(
+            "com.google.android.apps.youtube.music",
+            MediaSessionTool.selectTargetMediaPackage(
+                resolvedPackages = resolved,
+                requestedAppPackage = "com.google.android.apps.youtube.music",
+                preferredAppPackage = "com.spotify.music",
+                activeControllerPackages = listOf("com.spotify.music"),
+                selfPackageName = "com.aislingheart.komorebi",
+            ),
+        )
+
+        // 3. Active controller wins when no specific or preferred app requested
         assertEquals(
             "com.google.android.apps.youtube.music",
             MediaSessionTool.selectTargetMediaPackage(
@@ -164,9 +206,9 @@ class MediaPlayQueryTest {
             ),
         )
 
-        // 3. Dedicated music player priority order when no active controller
+        // 3. Dedicated music player priority order when no active controller (YouTube Music first)
         assertEquals(
-            "com.spotify.music",
+            "com.google.android.apps.youtube.music",
             MediaSessionTool.selectTargetMediaPackage(
                 resolvedPackages = resolved,
                 requestedAppPackage = null,
@@ -184,5 +226,59 @@ class MediaPlayQueryTest {
                 selfPackageName = "com.aislingheart.komorebi",
             ),
         )
+    }
+
+    @Test
+    fun extractsYouTubeMusicVideoAndPlaylistTargetsAndBuildsWatchUrls() {
+        val songJson = """
+            {
+              "contents": {
+                "tabbedSearchResultsRenderer": {
+                  "tabs": [
+                    {
+                      "watchEndpoint": {
+                        "videoId": "BSTsnWoslP4",
+                        "playlistId": "RDAMVMBSTsnWoslP4"
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+        """.trimIndent()
+        val videoTarget = MediaSessionTool.extractYouTubeMusicTarget(songJson, preferPlaylist = false)
+        assertEquals(YouTubeMusicTarget.Video("BSTsnWoslP4", "RDAMVMBSTsnWoslP4"), videoTarget)
+        assertEquals(
+            "https://music.youtube.com/watch?v=BSTsnWoslP4&list=RDAMVMBSTsnWoslP4",
+            MediaSessionTool.buildYouTubeWatchUrl(videoTarget!!, forYouTubeApp = false),
+        )
+        assertEquals(
+            "https://www.youtube.com/watch?v=BSTsnWoslP4&list=RDAMVMBSTsnWoslP4",
+            MediaSessionTool.buildYouTubeWatchUrl(videoTarget, forYouTubeApp = true),
+        )
+
+        val albumJson = """
+            {
+              "items": [
+                {
+                  "watchPlaylistEndpoint": {
+                    "playlistId": "OLAK5uy_kNhM2yaBTOVwrcZJepB1C9P3-n5_Sfy5c"
+                  }
+                }
+              ]
+            }
+        """.trimIndent()
+        val albumTarget = MediaSessionTool.extractYouTubeMusicTarget(albumJson, preferPlaylist = true)
+        assertEquals(
+            YouTubeMusicTarget.Playlist("OLAK5uy_kNhM2yaBTOVwrcZJepB1C9P3-n5_Sfy5c"),
+            albumTarget,
+        )
+        assertEquals(
+            "https://music.youtube.com/watch?list=OLAK5uy_kNhM2yaBTOVwrcZJepB1C9P3-n5_Sfy5c",
+            MediaSessionTool.buildYouTubeWatchUrl(albumTarget!!),
+        )
+
+        assertNull(MediaSessionTool.extractYouTubeMusicTarget("{}"))
+        assertNull(MediaSessionTool.extractYouTubeMusicTarget("not json"))
     }
 }

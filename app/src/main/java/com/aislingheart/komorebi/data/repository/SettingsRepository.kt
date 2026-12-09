@@ -137,6 +137,7 @@ class SettingsRepository(
         const val KEY_PHOTO_MODEL_VERSION = "komorebi_photo_model_version"
         const val KEY_PIXEL_SEARCH_INITIAL_MODE = "pixel_search_initial_mode"
         const val KEY_PIXEL_SEARCH_FLAT_RESULTS = "pixel_search_flat_results"
+        const val KEY_DEFAULT_MUSIC_APP_PACKAGE = "komorebi_default_music_app_package"
 
         const val INITIAL_MODE_RESULTS = "results"
         const val INITIAL_MODE_EMPTY = "empty"
@@ -3204,6 +3205,13 @@ class SettingsRepository(
 
     fun setPixelSearchFlatResultsEnabled(enabled: Boolean) =
         putBoolean(KEY_PIXEL_SEARCH_FLAT_RESULTS, enabled)
+
+    /** Blank means Auto (active music session or YouTube Music). */
+    fun getDefaultMusicAppPackage(): String =
+        getString(KEY_DEFAULT_MUSIC_APP_PACKAGE, "")?.trim().orEmpty()
+
+    fun setDefaultMusicAppPackage(packageName: String) =
+        putString(KEY_DEFAULT_MUSIC_APP_PACKAGE, packageName.trim())
 
     /** 0 means index all photos on device. */
     fun getPhotoIndexLimit(): Int = getInt(KEY_PHOTO_INDEX_LIMIT, 0).coerceAtLeast(0)

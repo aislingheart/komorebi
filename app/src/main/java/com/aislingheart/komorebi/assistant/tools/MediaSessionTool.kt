@@ -26,7 +26,15 @@ import android.os.Bundle
 import android.os.SystemClock
 import android.provider.MediaStore
 import android.view.KeyEvent
+import com.aislingheart.komorebi.data.repository.SettingsRepository
+import com.google.gson.JsonElement
+import com.google.gson.JsonParser
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
 import java.util.Locale
+import java.util.concurrent.TimeUnit
 
 data class ParsedMediaPlayQuery(
     val rawQuery: String,
@@ -37,6 +45,16 @@ data class ParsedMediaPlayQuery(
     val requestedAppLabel: String?,
     val focusMimeType: String,
 )
+
+data class MusicAppOption(
+    val packageName: String,
+    val label: String,
+)
+
+internal sealed class YouTubeMusicTarget {
+    data class Video(val videoId: String, val playlistId: String? = null) : YouTubeMusicTarget()
+    data class Playlist(val playlistId: String) : YouTubeMusicTarget()
+}
 
 object MediaSessionTool {
     private const val EMPTY_SCHEMA = """{"type":"object","properties":{}}"""
@@ -63,8 +81,8 @@ object MediaSessionTool {
     private const val PKG_YOUTUBE = "com.google.android.youtube"
 
     private val DEDICATED_MUSIC_PLAYER_PACKAGES = listOf(
-        PKG_SPOTIFY,
         PKG_YOUTUBE_MUSIC,
+        PKG_SPOTIFY,
         PKG_APPLE_MUSIC,
         PKG_TIDAL,
         PKG_AMAZON_MUSIC,
@@ -78,6 +96,20 @@ object MediaSessionTool {
         PKG_METRO,
         PKG_RETRO_MUSIC,
     )
+
+    private const val YTM_SEARCH_ENDPOINT = "https://music.youtube.com/youtubei/v1/search?prettyPrint=false"
+    private const val YTM_PARAMS_SONGS = "EgWKAQIIAWoKEAkQBRAKEAMQBA%3D%3D"
+    private const val YTM_PARAMS_ALBUMS = "EgWKAQIYAWoKEAkQBRAKEAMQBA%3D%3D"
+    private val YTM_JSON_MEDIA_TYPE = "application/json; charset=utf-8".toMediaType()
+    private val YTM_VIDEO_ID_REGEX = Regex("^[A-Za-z0-9_-]{11}$")
+
+    private val ytmHttpClient: OkHttpClient by lazy {
+        OkHttpClient.Builder()
+            .connectTimeout(3, TimeUnit.SECONDS)
+            .readTimeout(4, TimeUnit.SECONDS)
+            .writeTimeout(3, TimeUnit.SECONDS)
+            .build()
+    }
 
     private val KNOWN_MUSIC_PLAYER_PACKAGES = DEDICATED_MUSIC_PLAYER_PACKAGES + PKG_YOUTUBE
 
@@ -128,8 +160,26 @@ object MediaSessionTool {
     private val PLAYLIST_PREFIX_REGEX = Regex("^(?:the\\s+)?playlist\\s+(.+)$", RegexOption.IGNORE_CASE)
     private val BY_ARTIST_REGEX = Regex("^(.+)\\s+by\\s+(.+)$", RegexOption.IGNORE_CASE)
 
+    private fun stripSurroundingQuotes(value: String): String {
+        var s = value.trim()
+        while (s.length >= 2) {
+            val first = s.first()
+            val last = s.last()
+            val matching = (first == '"' && last == '"') ||
+                (first == '\'' && last == '\'') ||
+                (first == '\u201C' && last == '\u201D') ||
+                (first == '\u2018' && last == '\u2019')
+            if (!matching) break
+            val inner = s.substring(1, s.length - 1)
+            // Don't strip outer quotes from `"Title" by "Artist"` where quotes belong to separate segments.
+            if (inner.contains(first) || inner.contains(last)) break
+            s = inner.trim()
+        }
+        return s
+    }
+
     fun parseMediaPlayQuery(raw: String): ParsedMediaPlayQuery {
-        val trimmed = raw.trim()
+        val trimmed = stripSurroundingQuotes(raw)
         if (trimmed.isEmpty()) {
             return ParsedMediaPlayQuery(
                 rawQuery = "",
@@ -147,7 +197,7 @@ object MediaSessionTool {
         var requestedAppLabel: String? = null
 
         APP_SUFFIX_REGEX.matchEntire(working)?.let { match ->
-            val beforeApp = match.groupValues[1].trim()
+            val beforeApp = stripSurroundingQuotes(match.groupValues[1])
             val appToken = match.groupValues[2].trim().lowercase(Locale.ROOT).replace(WHITESPACE_REGEX, " ")
             val resolved = resolveAppAlias(appToken)
             if (beforeApp.isNotEmpty() && resolved != null) {
@@ -157,21 +207,23 @@ object MediaSessionTool {
             }
         }
 
+        working = stripSurroundingQuotes(working)
+
         var focusMimeType = MediaStore.Audio.Media.ENTRY_CONTENT_TYPE
         var isArtistFocus = false
 
         when {
             ALBUM_PREFIX_REGEX.matches(working) -> {
-                working = ALBUM_PREFIX_REGEX.matchEntire(working)!!.groupValues[1].trim()
+                working = stripSurroundingQuotes(ALBUM_PREFIX_REGEX.matchEntire(working)!!.groupValues[1])
                 focusMimeType = MediaStore.Audio.Albums.ENTRY_CONTENT_TYPE
             }
             ARTIST_PREFIX_REGEX.matches(working) -> {
-                working = ARTIST_PREFIX_REGEX.matchEntire(working)!!.groupValues[1].trim()
+                working = stripSurroundingQuotes(ARTIST_PREFIX_REGEX.matchEntire(working)!!.groupValues[1])
                 focusMimeType = MediaStore.Audio.Artists.ENTRY_CONTENT_TYPE
                 isArtistFocus = true
             }
             PLAYLIST_PREFIX_REGEX.matches(working) -> {
-                working = PLAYLIST_PREFIX_REGEX.matchEntire(working)!!.groupValues[1].trim()
+                working = stripSurroundingQuotes(PLAYLIST_PREFIX_REGEX.matchEntire(working)!!.groupValues[1])
                 @Suppress("DEPRECATION")
                 focusMimeType = MediaStore.Audio.Playlists.ENTRY_CONTENT_TYPE
             }
@@ -188,8 +240,8 @@ object MediaSessionTool {
         } else {
             val byMatch = BY_ARTIST_REGEX.matchEntire(working)
             if (byMatch != null) {
-                title = byMatch.groupValues[1].trim()
-                artist = byMatch.groupValues[2].trim().ifBlank { null }
+                title = stripSurroundingQuotes(byMatch.groupValues[1])
+                artist = stripSurroundingQuotes(byMatch.groupValues[2]).ifBlank { null }
                 query = if (artist != null) "$title $artist" else title
             } else {
                 title = working
@@ -279,42 +331,80 @@ object MediaSessionTool {
         }
 
         val extras = buildMediaPlayExtras(parsed)
+        val preferredAppPackage = SettingsRepository(context.applicationContext)
+            .getDefaultMusicAppPackage()
+            .takeIf { it.isNotBlank() && isPackageInstalled(context, it) }
         val sessions = activeSessions(context)
+        val orderedActivePackages = sessions
+            .sortedWith(
+                compareByDescending<MediaController> { it.playbackState?.state == PlaybackState.STATE_PLAYING }
+                    .thenByDescending { it.playbackState?.state != PlaybackState.STATE_ERROR }
+                    .thenByDescending { it.packageName in DEDICATED_MUSIC_PLAYER_PACKAGES },
+            )
+            .map { it.packageName }
+            .distinct()
 
-        // Priority 1: Direct MediaController.TransportControls.playFromSearch for instant playback
-        val controller = selectControllerForPlayFromSearch(sessions, parsed.requestedAppPackage)
-        if (controller != null) {
-            val dispatched = runCatching {
-                controller.transportControls.playFromSearch(parsed.query, extras)
-                true
-            }.getOrDefault(false)
-            if (dispatched) {
-                val appName = appLabel(
-                    context = context,
-                    packageName = controller.packageName,
-                    fallbackLabel = parsed.requestedAppLabel?.takeIf {
-                        controller.packageName == parsed.requestedAppPackage
-                    },
-                )
-                return ToolResult(true, "Playing \"${parsed.title}\" on $appName", controller.packageName)
-            }
-        }
-
-        // Priority 2: Structured MEDIA_PLAY_FROM_SEARCH targeted at a real music player package
         val baseIntent = Intent(MediaStore.INTENT_ACTION_MEDIA_PLAY_FROM_SEARCH).apply {
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             putExtras(extras)
         }
         val resolvedPackages = resolvePlayFromSearchPackages(context, baseIntent)
         val browserPackages = resolvedBrowserPackages(context)
-        val activeControllerPackages = sessions.map { it.packageName }.distinct()
         val targetPackage = selectTargetMediaPackage(
             resolvedPackages = resolvedPackages,
             requestedAppPackage = parsed.requestedAppPackage,
-            activeControllerPackages = activeControllerPackages,
+            preferredAppPackage = preferredAppPackage,
+            activeControllerPackages = orderedActivePackages,
             selfPackageName = context.packageName,
             browserPackages = browserPackages,
         )
+
+        // Priority 1: Direct track/album deep-link resolution for YouTube Music / YouTube so the
+        // matched song immediately starts playing instead of landing on an in-app search page.
+        val directYouTubePkg = when {
+            parsed.requestedAppPackage == PKG_YOUTUBE_MUSIC || parsed.requestedAppPackage == PKG_YOUTUBE ->
+                parsed.requestedAppPackage
+            parsed.requestedAppPackage != null -> null
+            preferredAppPackage == PKG_YOUTUBE_MUSIC || preferredAppPackage == PKG_YOUTUBE ->
+                preferredAppPackage
+            preferredAppPackage != null -> null
+            targetPackage == PKG_YOUTUBE_MUSIC || targetPackage == PKG_YOUTUBE -> targetPackage
+            isPackageInstalled(context, PKG_YOUTUBE_MUSIC) &&
+                orderedActivePackages.firstOrNull { it in DEDICATED_MUSIC_PLAYER_PACKAGES } == null ->
+                PKG_YOUTUBE_MUSIC
+            else -> null
+        }
+        if (directYouTubePkg != null && isPackageInstalled(context, directYouTubePkg)) {
+            val resolvedTarget = resolveYouTubeMusicTarget(parsed)
+            if (resolvedTarget != null) {
+                val watchUrl = buildYouTubeWatchUrl(
+                    target = resolvedTarget,
+                    forYouTubeApp = directYouTubePkg == PKG_YOUTUBE,
+                )
+                val watchIntent = Intent(Intent.ACTION_VIEW, Uri.parse(watchUrl)).apply {
+                    setPackage(directYouTubePkg)
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                }
+                val launched = runCatching {
+                    context.startActivity(watchIntent)
+                    true
+                }.getOrDefault(false)
+                if (launched) {
+                    val appName = appLabel(
+                        context = context,
+                        packageName = directYouTubePkg,
+                        fallbackLabel = parsed.requestedAppLabel?.takeIf {
+                            directYouTubePkg == parsed.requestedAppPackage
+                        },
+                    )
+                    return ToolResult(true, "Playing \"${parsed.title}\" on $appName", directYouTubePkg)
+                }
+            }
+        }
+
+        // Priority 2: Structured MEDIA_PLAY_FROM_SEARCH Activity Intent targeted at a real music player.
+        // Using the activity intent before MediaController.playFromSearch avoids silent rejections from
+        // streaming apps that restrict third-party MediaSession search calls.
 
         if (targetPackage != null) {
             val targetedLaunched = runCatching {
@@ -354,8 +444,31 @@ object MediaSessionTool {
             }
         }
 
-        // Priority 3: Local audio file match via MediaStore
+        // Priority 2: Local audio file match via MediaStore
         tryPlayLocalAudio(context, parsed)?.let { return it }
+
+        // Priority 3: MediaController.TransportControls.playFromSearch fallback only when no installed
+        // app handles MEDIA_PLAY_FROM_SEARCH and an active healthy controller advertises support.
+        val controller = selectControllerForPlayFromSearch(sessions, parsed.requestedAppPackage)
+        if (controller != null &&
+            supportsPlayFromSearch(controller) &&
+            controller.playbackState?.state != PlaybackState.STATE_ERROR
+        ) {
+            val dispatched = runCatching {
+                controller.transportControls.playFromSearch(parsed.query, extras)
+                true
+            }.getOrDefault(false)
+            if (dispatched) {
+                val appName = appLabel(
+                    context = context,
+                    packageName = controller.packageName,
+                    fallbackLabel = parsed.requestedAppLabel?.takeIf {
+                        controller.packageName == parsed.requestedAppPackage
+                    },
+                )
+                return ToolResult(true, "Playing \"${parsed.title}\" on $appName", controller.packageName)
+            }
+        }
 
         // Priority 4: Fallback to YouTube Music / YouTube search URL
         val encoded = Uri.encode(parsed.query)
@@ -383,16 +496,194 @@ object MediaSessionTool {
         activeControllerPackages: List<String>,
         selfPackageName: String,
         browserPackages: Set<String> = KNOWN_BROWSER_PACKAGES,
+        preferredAppPackage: String? = null,
     ): String? {
         if (resolvedPackages.isEmpty()) return null
         if (requestedAppPackage != null && requestedAppPackage in resolvedPackages) {
             return requestedAppPackage
+        }
+        if (!preferredAppPackage.isNullOrBlank() &&
+            preferredAppPackage in resolvedPackages &&
+            preferredAppPackage != selfPackageName &&
+            preferredAppPackage !in browserPackages
+        ) {
+            return preferredAppPackage
         }
         activeControllerPackages.firstOrNull {
             it in resolvedPackages && it != selfPackageName && it !in browserPackages
         }?.let { return it }
         KNOWN_MUSIC_PLAYER_PACKAGES.firstOrNull { it in resolvedPackages }?.let { return it }
         return resolvedPackages.firstOrNull { it != selfPackageName && it !in browserPackages }
+    }
+
+    /**
+     * Lists installed music apps on the device (plus an initial "Auto" option) for the
+     * Default Music App setting picker.
+     */
+    fun getInstalledMusicAppOptions(context: Context): List<MusicAppOption> {
+        val appContext = context.applicationContext
+        val browserPackages = resolvedBrowserPackages(appContext)
+        val searchIntent = Intent(MediaStore.INTENT_ACTION_MEDIA_PLAY_FROM_SEARCH)
+        val resolvedHandlers = resolvePlayFromSearchPackages(appContext, searchIntent)
+            .filter { it != appContext.packageName && it !in browserPackages }
+
+        val installedKnown = KNOWN_MUSIC_PLAYER_PACKAGES.filter { isPackageInstalled(appContext, it) }
+        val allPackages = (installedKnown + resolvedHandlers).distinct()
+
+        return buildList {
+            add(MusicAppOption(packageName = "", label = "Auto"))
+            allPackages.forEach { pkg ->
+                add(MusicAppOption(packageName = pkg, label = appLabel(appContext, pkg)))
+            }
+        }
+    }
+
+    fun getPreferredMusicAppLabel(context: Context): String? {
+        val pkg = SettingsRepository(context.applicationContext).getDefaultMusicAppPackage()
+        if (pkg.isBlank() || !isPackageInstalled(context, pkg)) return null
+        return appLabel(context, pkg)
+    }
+
+    private fun isPackageInstalled(context: Context, packageName: String): Boolean = runCatching {
+        val pm = context.packageManager
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            pm.getPackageInfo(packageName, PackageManager.PackageInfoFlags.of(0L))
+        } else {
+            @Suppress("DEPRECATION")
+            pm.getPackageInfo(packageName, 0)
+        }
+        true
+    }.getOrDefault(false)
+
+    private fun resolveYouTubeMusicTarget(parsed: ParsedMediaPlayQuery): YouTubeMusicTarget? {
+        val isAlbum = parsed.focusMimeType == MediaStore.Audio.Albums.ENTRY_CONTENT_TYPE
+        @Suppress("DEPRECATION")
+        val isPlaylist = parsed.focusMimeType == MediaStore.Audio.Playlists.ENTRY_CONTENT_TYPE
+        val isArtist = parsed.focusMimeType == MediaStore.Audio.Artists.ENTRY_CONTENT_TYPE
+
+        val primaryParams = when {
+            isAlbum -> YTM_PARAMS_ALBUMS
+            isPlaylist || isArtist -> null
+            else -> YTM_PARAMS_SONGS
+        }
+        val preferPlaylist = isAlbum || isPlaylist
+
+        queryYouTubeMusicApi(parsed.query, primaryParams)?.let { json ->
+            extractYouTubeMusicTarget(json, preferPlaylist = preferPlaylist)?.let { return it }
+        }
+        // Fallback to unfiltered top result if the filtered tab had no direct playable match.
+        if (primaryParams != null) {
+            queryYouTubeMusicApi(parsed.query, null)?.let { json ->
+                extractYouTubeMusicTarget(json, preferPlaylist = preferPlaylist)?.let { return it }
+            }
+        }
+        return null
+    }
+
+    private fun queryYouTubeMusicApi(query: String, params: String?): String? {
+        val escapedQuery = com.google.gson.Gson().toJson(query)
+        val paramsField = if (params != null) ""","params":"$params"""" else ""
+        val bodyJson = """{"context":{"client":{"clientName":"WEB_REMIX","clientVersion":"1.20241120.01.00","hl":"en","gl":"US"}},"query":$escapedQuery$paramsField}"""
+        val request = Request.Builder()
+            .url(YTM_SEARCH_ENDPOINT)
+            .header(
+                "User-Agent",
+                "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Mobile Safari/537.36",
+            )
+            .header("Origin", "https://music.youtube.com")
+            .header("Referer", "https://music.youtube.com/")
+            .post(bodyJson.toRequestBody(YTM_JSON_MEDIA_TYPE))
+            .build()
+        return runCatching {
+            ytmHttpClient.newCall(request).execute().use { resp ->
+                if (!resp.isSuccessful) return@use null
+                resp.body.string()
+            }
+        }.getOrNull()
+    }
+
+    internal fun extractYouTubeMusicTarget(
+        jsonResponse: String,
+        preferPlaylist: Boolean = false,
+    ): YouTubeMusicTarget? {
+        if (jsonResponse.isBlank()) return null
+        val root = runCatching { JsonParser.parseString(jsonResponse) }.getOrNull() ?: return null
+        return findYouTubeMusicTarget(root, preferPlaylist)
+    }
+
+    private fun findYouTubeMusicTarget(
+        element: JsonElement?,
+        preferPlaylist: Boolean,
+    ): YouTubeMusicTarget? {
+        if (element == null || element.isJsonNull) return null
+        if (element.isJsonObject) {
+            val obj = element.asJsonObject
+            if (preferPlaylist) {
+                extractWatchPlaylistTarget(obj)?.let { return it }
+            }
+            extractWatchVideoTarget(obj)?.let { return it }
+            if (!preferPlaylist) {
+                extractWatchPlaylistTarget(obj)?.let { return it }
+            }
+            for ((_, child) in obj.entrySet()) {
+                findYouTubeMusicTarget(child, preferPlaylist)?.let { return it }
+            }
+        } else if (element.isJsonArray) {
+            for (item in element.asJsonArray) {
+                findYouTubeMusicTarget(item, preferPlaylist)?.let { return it }
+            }
+        }
+        return null
+    }
+
+    private fun extractWatchVideoTarget(obj: com.google.gson.JsonObject): YouTubeMusicTarget.Video? {
+        val watchEndpoint = obj.get("watchEndpoint")
+            ?.takeIf { it.isJsonObject }
+            ?.asJsonObject
+            ?: return null
+        val videoId = watchEndpoint.get("videoId")
+            ?.takeIf { it.isJsonPrimitive }
+            ?.asString
+            ?.trim()
+            ?: return null
+        if (!YTM_VIDEO_ID_REGEX.matches(videoId)) return null
+        val playlistId = watchEndpoint.get("playlistId")
+            ?.takeIf { it.isJsonPrimitive }
+            ?.asString
+            ?.trim()
+            ?.takeIf { it.isNotEmpty() }
+        return YouTubeMusicTarget.Video(videoId = videoId, playlistId = playlistId)
+    }
+
+    private fun extractWatchPlaylistTarget(obj: com.google.gson.JsonObject): YouTubeMusicTarget.Playlist? {
+        val watchPlaylistEndpoint = obj.get("watchPlaylistEndpoint")
+            ?.takeIf { it.isJsonObject }
+            ?.asJsonObject
+            ?: return null
+        val playlistId = watchPlaylistEndpoint.get("playlistId")
+            ?.takeIf { it.isJsonPrimitive }
+            ?.asString
+            ?.trim()
+            ?.takeIf { it.isNotEmpty() }
+            ?: return null
+        return YouTubeMusicTarget.Playlist(playlistId = playlistId)
+    }
+
+    internal fun buildYouTubeWatchUrl(
+        target: YouTubeMusicTarget,
+        forYouTubeApp: Boolean = false,
+    ): String {
+        val host = if (forYouTubeApp) "https://www.youtube.com" else "https://music.youtube.com"
+        return when (target) {
+            is YouTubeMusicTarget.Video -> {
+                if (!target.playlistId.isNullOrBlank()) {
+                    "$host/watch?v=${target.videoId}&list=${target.playlistId}"
+                } else {
+                    "$host/watch?v=${target.videoId}"
+                }
+            }
+            is YouTubeMusicTarget.Playlist -> "$host/watch?list=${target.playlistId}"
+        }
     }
 
     private fun buildMediaPlayExtras(parsed: ParsedMediaPlayQuery): Bundle = Bundle().apply {

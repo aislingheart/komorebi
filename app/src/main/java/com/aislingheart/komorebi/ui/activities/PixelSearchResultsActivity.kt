@@ -277,7 +277,9 @@ import com.aislingheart.komorebi.search.ZeroQueryNowState
 import com.aislingheart.komorebi.ui.activities.PixelSearchbarSettingsActivity
 import com.aislingheart.komorebi.ui.components.search.AliasesAndHiddenManagerDialog
 import com.aislingheart.komorebi.ui.components.search.AssignAliasDialog
+import com.aislingheart.komorebi.ui.components.search.InlineAssistantToolCard
 import com.aislingheart.komorebi.ui.components.search.InlineRoutineRunnerCard
+import com.aislingheart.komorebi.ui.components.search.isInlineAssistantToolAction
 import com.aislingheart.komorebi.ui.components.search.NowModeDashboard
 import com.aislingheart.komorebi.ui.components.search.RoutineBuilderDialog
 import com.aislingheart.komorebi.ui.components.search.UniversalLocalClipboardSection
@@ -1269,6 +1271,54 @@ fun PixelSearchResultsScreen(
         }
         if (action.id == "open_extensions") {
             openExtensionsHub(initialTab = 1)
+            return
+        }
+        if (isInlineAssistantToolAction(action.id) && !voiceQueryPending) {
+            when (action.id) {
+                "tool_health_summary", "tool_sleep_stats", "tool_steps" -> {
+                    val cached = com.aislingheart.komorebi.assistant.HealthConnectManager.peekCachedSnapshot()
+                    if (cached == null) {
+                        com.aislingheart.komorebi.assistant.HealthConnectManager.requestPermissions(context)
+                    } else {
+                        com.aislingheart.komorebi.assistant.HealthConnectManager.openHealthConnectSettings(context)
+                    }
+                }
+                "tool_device_info" -> {
+                    runCatching {
+                        context.startActivity(
+                            Intent(android.provider.Settings.ACTION_DEVICE_INFO_SETTINGS)
+                                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                        )
+                    }
+                    onFinish()
+                }
+                "tool_notification_digest" -> {
+                    if (ActiveNotificationStore.hasAccess(context)) {
+                        val first = ActiveNotificationStore.all().firstOrNull()
+                        if (first != null && ActiveNotificationStore.open(context, first)) {
+                            onFinish()
+                        }
+                    } else {
+                        runCatching {
+                            context.startActivity(
+                                Intent(android.provider.Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)
+                                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                            )
+                        }
+                    }
+                }
+                "tool_find_free_slots" -> {
+                    runCatching {
+                        val calIntent = Intent(Intent.ACTION_VIEW).apply {
+                            data = Uri.parse("content://com.android.calendar/time/${System.currentTimeMillis()}")
+                            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                        }
+                        context.startActivity(calIntent)
+                    }
+                    onFinish()
+                }
+                "tool_list_tasks" -> Unit
+            }
             return
         }
         if (action.id == "show_qr_code") {
@@ -3427,16 +3477,28 @@ fun PixelSearchResultsScreen(
                                     key = { idx, action -> "flat_tool_${action.id}_$idx" },
                                 ) { idx, action ->
                                     val isTopmost = idx == 0 && topTarget == TopSearchTarget.TOOL_ACTION
-                                    FlatSearchResultRow(
-                                        title = action.title,
-                                        subtitle = action.subtitle,
-                                        sourceChip = action.badge.ifBlank { "Action" },
-                                        iconRes = action.iconRes,
-                                        containerColor = if (isTopmost) highlightColor else normalCardColor,
-                                        isTopmost = isTopmost,
-                                        onClick = { executeBuiltInAction(action) },
-                                        modifier = Modifier.animateItem(),
-                                    )
+                                    if (isInlineAssistantToolAction(action.id)) {
+                                        InlineAssistantToolCard(
+                                            actionId = action.id,
+                                            query = settledQuery,
+                                            containerColor = normalCardColor,
+                                            isTopmost = isTopmost,
+                                            onCopyText = { label, value, msg -> copyPlainText(label, value, msg) },
+                                            onFinishSearch = onFinish,
+                                            modifier = Modifier.animateItem(),
+                                        )
+                                    } else {
+                                        FlatSearchResultRow(
+                                            title = action.title,
+                                            subtitle = action.subtitle,
+                                            sourceChip = action.badge.ifBlank { "Action" },
+                                            iconRes = action.iconRes,
+                                            containerColor = if (isTopmost) highlightColor else normalCardColor,
+                                            isTopmost = isTopmost,
+                                            onClick = { executeBuiltInAction(action) },
+                                            modifier = Modifier.animateItem(),
+                                        )
+                                    }
                                 }
                             }
 
@@ -4298,6 +4360,9 @@ fun PixelSearchResultsScreen(
                             SearchSectionKind.TOOLS -> {
                                 if (activeScope == null && matchingToolActions.isNotEmpty()) {
                                     item(key = "tools_section") {
+                                        val orderedTools = matchingToolActions.withIndex().toList().inReachabilityOrder(reachabilityLayout)
+                                        val inlineTools = orderedTools.filter { isInlineAssistantToolAction(it.value.id) }
+                                        val rowTools = orderedTools.filterNot { isInlineAssistantToolAction(it.value.id) }
                                         Column(
                                             modifier = Modifier.fillMaxWidth().animateItem(),
                                             verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -4309,17 +4374,30 @@ fun PixelSearchResultsScreen(
                                                     "Launcher Tools"
                                                 },
                                             )
-                                            RoundedCardContainer {
-                                                matchingToolActions.withIndex().toList().inReachabilityOrder(reachabilityLayout).forEach { (origIndex, action) ->
-                                                    val isTopmost = origIndex == 0 && topTarget == TopSearchTarget.TOOL_ACTION
-                                                    RaycastCommandRow(
-                                                        title = action.title,
-                                                        subtitle = action.subtitle,
-                                                        badge = action.badge,
-                                                        iconRes = action.iconRes,
-                                                        containerColor = if (isTopmost) highlightColor else normalCardColor,
-                                                        onClick = { executeBuiltInAction(action) },
-                                                    )
+                                            inlineTools.forEach { (origIndex, action) ->
+                                                val isTopmost = origIndex == 0 && topTarget == TopSearchTarget.TOOL_ACTION
+                                                InlineAssistantToolCard(
+                                                    actionId = action.id,
+                                                    query = settledQuery,
+                                                    containerColor = normalCardColor,
+                                                    isTopmost = isTopmost,
+                                                    onCopyText = { label, value, msg -> copyPlainText(label, value, msg) },
+                                                    onFinishSearch = onFinish,
+                                                )
+                                            }
+                                            if (rowTools.isNotEmpty()) {
+                                                RoundedCardContainer {
+                                                    rowTools.forEach { (origIndex, action) ->
+                                                        val isTopmost = origIndex == 0 && topTarget == TopSearchTarget.TOOL_ACTION
+                                                        RaycastCommandRow(
+                                                            title = action.title,
+                                                            subtitle = action.subtitle,
+                                                            badge = action.badge,
+                                                            iconRes = action.iconRes,
+                                                            containerColor = if (isTopmost) highlightColor else normalCardColor,
+                                                            onClick = { executeBuiltInAction(action) },
+                                                        )
+                                                    }
                                                 }
                                             }
                                         }
@@ -8281,6 +8359,13 @@ private fun assistantToolIcon(id: String): Int = when {
     id.contains("calendar") || id.contains("event") -> R.drawable.rounded_calendar_month_24
     id.contains("routine") -> R.drawable.rounded_auto_awesome_24
     id.contains("chat") || id.contains("reply") -> R.drawable.rounded_chat_bubble_24
+    id.contains("health") -> R.drawable.rounded_monitor_heart_24
+    id.contains("sleep") -> R.drawable.rounded_bedtime_24
+    id.contains("steps") -> R.drawable.rounded_steps_24
+    id.contains("device") -> R.drawable.rounded_phone_android_24
+    id.contains("notification") -> R.drawable.rounded_notifications_unread_24
+    id.contains("free_slots") -> R.drawable.rounded_schedule_24
+    id.contains("screen_timeout") -> R.drawable.rounded_timer_24
     id.contains("web") || id.contains("fetch") -> R.drawable.rounded_search_24
     else -> R.drawable.rounded_robot_24
 }

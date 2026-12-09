@@ -178,22 +178,48 @@ object CalendarWriteTool {
         }
     }
 
-    private fun findFreeSlots(
+    data class FreeSlotWindow(
+        val startMillis: Long,
+        val endMillis: Long,
+        val startLabel: String,
+        val endLabel: String,
+        val durationMinutes: Long,
+    )
+
+    data class FreeSlotsSnapshot(
+        val hasPermission: Boolean,
+        val dateLabel: String = "",
+        val minDurationMinutes: Int = 30,
+        val workdayRange: String = "09:00–18:00",
+        val slots: List<FreeSlotWindow> = emptyList(),
+        val error: String? = null,
+    )
+
+    fun readFreeSlots(
         context: Context,
-        args: Map<String, String>,
-    ): ToolResult {
+        args: Map<String, String> = emptyMap(),
+    ): FreeSlotsSnapshot {
         if (!hasReadPermission(context)) {
-            return ToolResult(false, "READ_CALENDAR permission is required to find free slots.")
+            return FreeSlotsSnapshot(
+                hasPermission = false,
+                error = "Calendar permission required",
+            )
         }
 
         val dateRaw = (args["date"] ?: args["day"] ?: "today").trim()
         val date = AssistantTimeParser.parseLocalDate(dateRaw)
-            ?: return ToolResult(false, "Could not parse the date '$dateRaw'.")
+            ?: return FreeSlotsSnapshot(
+                hasPermission = true,
+                error = "Could not parse the date '$dateRaw'.",
+            )
 
-        val durationMinutes = (args["durationMinutes"] ?: args["duration"] ?: args["minutes"])
+        val durationMinutes = (args["durationMinutes"] ?: args["duration_minutes"] ?: args["duration"] ?: args["minutes"])
             ?.trim()?.toIntOrNull() ?: 30
         if (durationMinutes <= 0) {
-            return ToolResult(false, "The free-slot duration must be a positive number of minutes.")
+            return FreeSlotsSnapshot(
+                hasPermission = true,
+                error = "The free-slot duration must be a positive number of minutes.",
+            )
         }
 
         val workdayStart = AssistantTimeParser.parseLocalTime(args["workdayStart"] ?: "09:00")
@@ -201,7 +227,10 @@ object CalendarWriteTool {
         val workdayEnd = AssistantTimeParser.parseLocalTime(args["workdayEnd"] ?: "18:00")
             ?: LocalTime.of(18, 0)
         if (!workdayEnd.isAfter(workdayStart)) {
-            return ToolResult(false, "The workday end must be after the workday start.")
+            return FreeSlotsSnapshot(
+                hasPermission = true,
+                error = "The workday end must be after the workday start.",
+            )
         }
 
         val zone = ZoneId.systemDefault()
@@ -248,40 +277,73 @@ object CalendarWriteTool {
                 }
             }
         } catch (e: SecurityException) {
-            return ToolResult(false, "READ_CALENDAR permission is required to find free slots.")
+            return FreeSlotsSnapshot(hasPermission = false, error = "Calendar permission required")
         } catch (e: Exception) {
-            return ToolResult(false, "Could not read the calendar: ${e.message ?: e.javaClass.simpleName}")
+            return FreeSlotsSnapshot(
+                hasPermission = true,
+                error = "Could not read the calendar: ${e.message ?: e.javaClass.simpleName}",
+            )
         }
 
         val merged = mergeIntervals(busy)
         val minimumMillis = durationMinutes.toLong() * 60L * 1000L
-        val free = mutableListOf<Pair<Long, Long>>()
+        val free = mutableListOf<FreeSlotWindow>()
         var cursorMillis = dayStart
         for ((busyStart, busyEnd) in merged) {
             if (busyStart > cursorMillis && busyStart - cursorMillis >= minimumMillis) {
-                free += cursorMillis to busyStart
+                free += FreeSlotWindow(
+                    startMillis = cursorMillis,
+                    endMillis = busyStart,
+                    startLabel = formatMillis(cursorMillis, zone),
+                    endLabel = formatMillis(busyStart, zone),
+                    durationMinutes = (busyStart - cursorMillis) / 60_000L,
+                )
             }
             if (busyEnd > cursorMillis) cursorMillis = busyEnd
         }
         if (cursorMillis < dayEnd && dayEnd - cursorMillis >= minimumMillis) {
-            free += cursorMillis to dayEnd
+            free += FreeSlotWindow(
+                startMillis = cursorMillis,
+                endMillis = dayEnd,
+                startLabel = formatMillis(cursorMillis, zone),
+                endLabel = formatMillis(dayEnd, zone),
+                durationMinutes = (dayEnd - cursorMillis) / 60_000L,
+            )
         }
 
+        return FreeSlotsSnapshot(
+            hasPermission = true,
+            dateLabel = date.toString(),
+            minDurationMinutes = durationMinutes,
+            workdayRange = "${workdayStart.format(CLOCK_FORMATTER)}–${workdayEnd.format(CLOCK_FORMATTER)}",
+            slots = free,
+        )
+    }
+
+    private fun findFreeSlots(
+        context: Context,
+        args: Map<String, String>,
+    ): ToolResult {
+        val snapshot = readFreeSlots(context, args)
+        if (!snapshot.hasPermission) {
+            return ToolResult(false, "READ_CALENDAR permission is required to find free slots.")
+        }
+        snapshot.error?.let { return ToolResult(false, it) }
+
         val lines = mutableListOf<String>()
-        lines += "Free slots on $date (${durationMinutes} min, " +
-            "${workdayStart.format(CLOCK_FORMATTER)}-${workdayEnd.format(CLOCK_FORMATTER)}):"
-        if (free.isEmpty()) {
+        lines += "Free slots on ${snapshot.dateLabel} (${snapshot.minDurationMinutes} min, ${snapshot.workdayRange}):"
+        if (snapshot.slots.isEmpty()) {
             lines += "  none"
         } else {
-            free.forEach { (start, end) ->
-                lines += "  ${formatMillis(start, zone)}-${formatMillis(end, zone)}"
+            snapshot.slots.forEach { slot ->
+                lines += "  ${slot.startLabel}-${slot.endLabel}"
             }
         }
         val data = lines.joinToString("\n")
-        val message = if (free.isEmpty()) {
-            "No free slots of at least $durationMinutes minutes were found on $date."
+        val message = if (snapshot.slots.isEmpty()) {
+            "No free slots of at least ${snapshot.minDurationMinutes} minutes were found on ${snapshot.dateLabel}."
         } else {
-            "Found ${free.size} free slot(s) of at least $durationMinutes minutes on $date."
+            "Found ${snapshot.slots.size} free slot(s) of at least ${snapshot.minDurationMinutes} minutes on ${snapshot.dateLabel}."
         }
         return ToolResult(true, message, data)
     }
