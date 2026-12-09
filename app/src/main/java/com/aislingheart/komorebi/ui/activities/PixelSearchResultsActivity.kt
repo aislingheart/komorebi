@@ -73,6 +73,7 @@ import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
@@ -2033,7 +2034,14 @@ fun PixelSearchResultsScreen(
         }
     }
 
-    val statusBarHeight = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+    val rawStatusBarTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+    val rawCutoutTop = WindowInsets.displayCutout.asPaddingValues().calculateTopPadding()
+    val fallbackStatusBarTop = remember(context, density) {
+        val resId = context.resources.getIdentifier("status_bar_height", "dimen", "android")
+        val px = if (resId > 0) context.resources.getDimensionPixelSize(resId) else 0
+        with(density) { px.toDp() }.coerceAtLeast(36.dp)
+    }
+    val statusBarHeight = maxOf(rawStatusBarTop, rawCutoutTop, fallbackStatusBarTop)
     val navBarHeight = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     var searchBarHeightPx by remember { mutableIntStateOf(0) }
     val searchBarHeightDp = with(density) {
@@ -2041,7 +2049,7 @@ fun PixelSearchResultsScreen(
     }
     val statusBarHeightPx = with(density) { statusBarHeight.toPx() }
     val bottomBlurHeightPx = with(density) { 140.dp.toPx() }
-    val topBlurHeightPx = with(density) { (statusBarHeight + 24.dp).toPx() }
+    val topBlurHeightPx = with(density) { (statusBarHeight + 36.dp).toPx() }
 
     // Single source of truth for the ONE highlighted most-likely result and Enter/Search execution
     val trimmedQuery = settledQuery.trim()
@@ -2620,7 +2628,7 @@ fun PixelSearchResultsScreen(
                         .nestedScroll(overscrollNestedScrollConnection)
                         .padding(horizontal = 16.dp),
                     contentPadding = PaddingValues(
-                        top = statusBarHeight + 14.dp,
+                        top = statusBarHeight + 24.dp,
                         bottom = listBottomPadding,
                     ),
                     verticalArrangement = Arrangement.spacedBy(if (isFlatSearchActive) 8.dp else 16.dp),
